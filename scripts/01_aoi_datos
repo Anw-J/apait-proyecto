@@ -1,7 +1,7 @@
 /**** Start of imports. If edited, may not auto-convert in the playground. ****/
-var geometry = 
+var geometry1 = 
     /* color: #bf04c2 */
-    /* locked: true */
+    /* shown: false */
     ee.Geometry.Polygon(
         [[[85.13080339403533, 27.919664107417525],
           [85.1305459019699, 27.910259485894176],
@@ -183,7 +183,60 @@ var geometry =
           [85.145547229345, 27.93256332940595],
           [85.14520390659109, 27.928809611190264],
           [85.13948069418295, 27.921970664462904],
-          [85.13518915975912, 27.923601186497862]]]);
+          [85.13518915975912, 27.923601186497862]]]),
+    geometry2 = 
+    /* color: #ff0000 */
+    /* shown: false */
+    ee.Geometry.MultiPolygon(
+        [[[[85.11953115668427, 27.876934345558983],
+           [85.14751196112763, 27.877844786229243],
+           [85.14905691352021, 27.92639052989025],
+           [85.12502432074677, 27.92639052989025]]],
+         [[[85.13274908270967, 27.92593551470008],
+           [85.153520109321, 27.914711200410434],
+           [85.19935369696748, 27.979462483011602],
+           [85.17360449042451, 27.987496818200963]]],
+         [[[85.1732611676706, 27.98491983250263],
+           [85.19763708319795, 27.977794904471402],
+           [85.22149801459443, 28.07371449014644],
+           [85.19386053290498, 28.07689519104686],
+           [85.16759634223115, 27.986890474166056]]],
+         [[[85.22559493629193, 28.059244913927248],
+           [85.36326736060833, 28.16099431436986],
+           [85.33992141334271, 28.18520612717802],
+           [85.19709914771771, 28.079844843092836],
+           [85.21392196265911, 28.061971601904723]]],
+         [[[85.3447279318974, 28.1352632607804],
+           [85.45081466285443, 28.150097211137897],
+           [85.4490980490849, 28.181272080504005],
+           [85.34369796363568, 28.16886375457908]]],
+         [[[85.43124526588177, 28.207899723566968],
+           [85.43399184791302, 28.170679697057608],
+           [85.55758803931927, 28.199125437717605],
+           [85.55037826148724, 28.226958619643586]]]]),
+    geometry3 = 
+    /* color: #00ff00 */
+    /* shown: false */
+    ee.Geometry.Polygon(
+        [[[85.09465157139519, 27.892616533110054],
+          [85.14614998448113, 27.863482609675742],
+          [85.33223091709831, 28.119955035567664],
+          [85.57461678135613, 28.184128960714265],
+          [85.56088387119988, 28.248869261874255],
+          [85.31575142491081, 28.197443255688576],
+          [85.16400276768425, 28.09088249878798]]]),
+    geometry = 
+    /* color: #0000ff */
+    /* shown: false */
+    ee.Geometry.Polygon(
+        [[[85.16593957687247, 28.08473396188436],
+          [85.09796167159904, 27.86521275763041],
+          [85.16868615890372, 27.86521275763041],
+          [85.24215722823966, 28.06352905778314],
+          [85.3430941178881, 28.125314526390017],
+          [85.57655359054435, 28.18343304273942],
+          [85.57998681808341, 28.247568893947562],
+          [85.32798791671622, 28.19251121010577]]]);
 /***** End of imports. If edited, may not auto-convert in the playground. *****/
 /**
  * 01_aoi_datos
@@ -197,61 +250,74 @@ var geometry =
 var aoi = geometry;  // polígono dibujado a mano (import 'geometry')
 
 // ---------- 2. Fechas ----------
-var PRE_INI  = '2026-06-01';  // antes del evento (monzón: ventana larga para tener píxeles sin nubes)
-var PRE_FIN  = '2026-08-25';
-var POST_INI = '2026-09-28';  // primeras imágenes despejadas tras el evento
-var POST_FIN = '2026-10-15';
+// Evento: colapso glaciar del Langtang Lirung, 26 ago 2026
 
-// ---------- 3. Sentinel-2 sin nubes (Cloud Score+) ----------
-var s2 = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED');
-var csPlus = ee.ImageCollection('GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED');
-var UMBRAL_CS = 0.60;  // cs_cdf >= 0.6 se considera píxel despejado
+// PRE (común a S1 y S2): estado antes del evento.
+// Ventana larga para tener píxeles sin nubes (muchas nubes por el monzón).
+var PRE_INI = '2026-06-01';
+var PRE_FIN = '2026-08-25';
 
-// Devuelve la mediana de las imágenes S2 del periodo, quitando nubes y sombras
-function compuestoS2(ini, fin) {
-  var col = s2.filterBounds(aoi).filterDate(ini, fin)
-    .linkCollection(csPlus, ['cs_cdf'])
-    .map(function (img) {
-      return img.updateMask(img.select('cs_cdf').gte(UMBRAL_CS));
-    });
-  print('Nº imágenes S2 ' + ini + ' a ' + fin + ':', col.size());
-  return col.median().clip(aoi);
-}
+// POST Sentinel-1 (radar): atraviesa nubes -> semanas siguientes del evento
+var POST_S1_INI = '2026-08-26';
+var POST_S1_FIN = '2026-09-10';
 
-var pre  = compuestoS2(PRE_INI, PRE_FIN);
-var post = compuestoS2(POST_INI, POST_FIN);
+// POST Sentinel-2 (óptico): las nubes del monzón tapan casi todo -> septiembre y octubre
+var POST_S2_INI = '2026-09-28';
+var POST_S2_FIN = '2026-10-15';
 
-// ---------- 4. Sentinel-1 (radar, ve a través de las nubes) ----------
+// ---------- 3. Sentinel-1 ----------
+
+// Función que devuelva una sola imagen dada fecha inicio y fecha fin
 function compuestoS1(ini, fin) {
-  var col = ee.ImageCollection('COPERNICUS/S1_GRD')
-    .filterBounds(aoi).filterDate(ini, fin)
-    .filter(ee.Filter.eq('instrumentMode', 'IW'))
-    .filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV'))
-    .select('VV');
-  print('Nº imágenes S1 ' + ini + ' a ' + fin + ':', col.size());
-  return col.median().clip(aoi);
+  var col = ee.ImageCollection('COPERNICUS/S1_GRD') // cargar colección de imagen de Sentinel-1 GRD
+    .filterBounds(aoi).filterDate(ini, fin) // filtrar por zona y fecha
+    .filter(ee.Filter.eq('instrumentMode', 'IW')) // filtrar las imagenes tomadas en modo IW (para tierra)
+    .filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV')) // filtrar las que envian y reciban ondas en vertical
+    .select('VV'); // nos quedamos solo con la banda VV
+  print('Nº imágenes S1 ' + ini + ' a ' + fin + ':', col.size()); // imprimir cuantas imagenes cumplen
+  return col.median().clip(aoi); // hacer la mediana píxel a píxel de todas las imagenes y devuelve una sola imagen
 }
 
-var s1Pre  = compuestoS1(PRE_INI, PRE_FIN);
-var s1Post = compuestoS1('2026-08-26', '2026-09-10');  // justo después del evento
+var s1Pre  = compuestoS1(PRE_INI, PRE_FIN); // una imagen para PRE
+var s1Post = compuestoS1(POST_S1_INI, POST_S1_FIN); // una imagen para POST
+
+// ---------- 4. Sentinel-2 ----------
+var s2 = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED'); // cargar colección de imagen de Sentinel-2 SR
+var csPlus = ee.ImageCollection('GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED'); // cargar Cloud Score+ (nota de claridad) para cada píxel de cada imagen
+var UMBRAL_CS = 0.60;  // nota minima 0.6/1 para cada píxel para tener menos nubes
+
+// Función que devuelva una sola imagen dada fecha inicio y fecha fin
+function compuestoS2(ini, fin) {
+  var col = s2.filterBounds(aoi).filterDate(ini, fin) // filtrar por zona y fecha
+    .linkCollection(csPlus, ['cs_cdf']) // añadir banda 'cs_cdf' de csPlus a cada imagen de S2
+    .map(function (img) { // aplica esta función a cada imagen
+      return img.updateMask(img.select('cs_cdf').gte(UMBRAL_CS)); // solo queremos los píxeles que tengan 'cs_cdf' >= UMBRAL_CS
+    });
+  print('Nº imágenes S2 ' + ini + ' a ' + fin + ':', col.size()); // imprimir cuantas imagenes cumplen
+  return col.median().clip(aoi); // hacer la mediana píxel a píxel de todas las imagenes y devuelve una sola imagen
+}
+
+var s2Pre  = compuestoS2(PRE_INI, PRE_FIN); // una imagen para PRE
+var s2Post = compuestoS2(POST_S2_INI, POST_S2_FIN); // una imagen para POST
+
 
 // ---------- 5. Visualización ----------
-var visRGB = {bands: ['B4', 'B3', 'B2'], min: 0, max: 2500, gamma: 1.2};
+var visRGB = {bands: ['B4', 'B3', 'B2'], min: 0, max: 2500, gamma: 1.2}; // color real: (bandas RGB, rango de reflectancia 0-2500, tonos medios 1.2)
 
-Map.setOptions('SATELLITE');
-Map.centerObject(aoi, 11);
-Map.addLayer(s1Pre,  {min: -20, max: 0}, 'S1 VV PRE', false);
-Map.addLayer(s1Post, {min: -20, max: 0}, 'S1 VV POST', false);
-Map.addLayer(pre,  visRGB, 'S2 PRE');
-Map.addLayer(post, visRGB, 'S2 POST');
+Map.setOptions('SATELLITE'); // poner mapa satélite
+Map.centerObject(aoi, 11); // zoom 11 centrando en aoi
+Map.addLayer(s1Pre,  {min: -20, max: 0}, 'S1 PRE', false); // añadir capa S1 PRE, inicialmente desactivada
+Map.addLayer(s1Post, {min: -20, max: 0}, 'S1 POST', false); // añadir capa S1 POST, inicialmente desactivada
+Map.addLayer(s2Pre,  visRGB, 'S2 PRE', false); // añadir capa S2 PRE, inicialmente desactivada
+Map.addLayer(s2Post, visRGB, 'S2 POST', false); // añadir capa S2 POST, inicialmente desactivada
 Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}),
-  {}, 'Zona de estudio');
-print('Área zona de estudio (km²):', aoi.area(10).divide(1e6));
+  {}, 'Zona de estudio'); // añadir capa Zona de estudio
+print('Área zona de estudio (km²):', aoi.area(10).divide(1e6)); // calcular área zona de estudio en km² con margen de error de 10 m
 
-// ---------- 6. (Opcional) Guardar la zona de estudio como asset ----------
-// Así los demás scripts la cargan con ee.FeatureCollection('projects/apait-592700/assets/zona_estudio')
-Export.table.toAsset({
-  collection: ee.FeatureCollection([ee.Feature(aoi, {nombre: 'zona_estudio'})]),
-  description: 'zona_estudio',
-  assetId: 'projects/apait-592700/assets/zona_estudio'
-});
+
+// Diferencia S1 (POST - PRE) en dB: rojo = más oscuro tras el evento, azul = más brillante
+var dS1 = s1Post.subtract(s1Pre);
+Map.addLayer(dS1, {min: -5, max: 5, palette: ['red', 'white', 'blue']}, 'S1 dif POST-PRE', false);
+
+// Composición RGB: R = PRE, G = POST, B = POST -> cambios en color
+Map.addLayer(ee.Image.cat([s1Pre, s1Post, s1Post]), {min: -20, max: 0}, 'S1 RGB cambio', false);
