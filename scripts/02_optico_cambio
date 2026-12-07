@@ -33,65 +33,53 @@ var s2Pre  = compuestoS2(PRE_INI, PRE_FIN);
 var s2Post = compuestoS2(POST_S2_INI, POST_S2_FIN);
 
 // ---------- 3. Índices ----------
-function ndvi(img)   { return img.normalizedDifference(['B8', 'B4']); } // (B8 − B4) / (B8 + B4) para ver vegetación
+function ndvi(img) { return img.normalizedDifference(['B8', 'B4']); } // (B8 − B4) / (B8 + B4) para ver vegetación
 function brillo(img) { return img.select(['B2', 'B3', 'B4']).reduce(ee.Reducer.mean()); } // brillo visible (media de RGB)
+function ndsi(img) { return img.normalizedDifference(['B3', 'B11']); } // nieve/hielo (como en sesion_3_2b)
 
 var dNDVI   = ndvi(s2Post).subtract(ndvi(s2Pre)).rename('dNDVI'); // (NDVI_POST − NDVI_PRE) negativo = pérdida de vegetación
 var dBrillo = brillo(s2Post).subtract(brillo(s2Pre)).rename('dBrillo'); // (brillo_POST − brillo_PRE) positivo = más claro (lodo/roca)
 
-// ---------- 3b. Máscara de zona válida ----------
-// Nieve/hielo en POST o PRE (NDSI alto, como en sesion_3_2b)
-function ndsi(img) { return img.normalizedDifference(['B3', 'B11']); }
-var sinNieve = ndsi(s2Post).lt(0.4).and(ndsi(s2Pre).lt(0.4));
+// ---------- 3b. Zona de análisis: corredor del río sin nieve ----------
+// Corredor: agua máxima histórica (JRC, como en sesion_2b) + 150 m a cada lado, porque el flujo va pegado al río
+var aguaMax  = ee.Image('JRC/GSW1_4/GlobalSurfaceWater').select('max_extent').unmask(0);
+var corredor = aguaMax.focalMax(150, 'circle', 'meters');
 
-// Pendiente: los depósitos del flujo están en el fondo del valle
-var dem = ee.Image('NASA/NASADEM_HGT/001').select('elevation');
-var pendiente = ee.Terrain.slope(dem);
-var llano = pendiente.lt(30);
+// Sin nieve en PRE ni POST (la nieve nueva de octubre también es clara y sin NDVI)
+var sinNieve = ndsi(s2Pre).lt(0.4).and(ndsi(s2Post).lt(0.4));
 
-// Antes tenía que haber vegetación (si no, no puede "perderla")
-var vegPre = ndvi(s2Pre).gt(0.2);
+var zona = corredor.and(sinNieve).selfMask().clip(aoi);
+dNDVI   = dNDVI.updateMask(zona);
+dBrillo = dBrillo.updateMask(zona);
+// Nota: sin máscara de pendiente, porque el DEM de 30 m marcaba el fondo de los valles estrechos como pendiente y borraba los depósitos
 
-// Corredor del río: 150 m a cada lado del agua máxima histórica (JRC)
-var agua = ee.Image('JRC/GSW1_4/GlobalSurfaceWater').select('max_extent');
-var corredor = agua.focalMax(150, 'circle', 'meters');
-
-var valida = sinNieve.and(llano).and(vegPre).and(corredor);
-dNDVI   = dNDVI.updateMask(valida);
-dBrillo = dBrillo.updateMask(valida);
-Map.addLayer(valida.selfMask(), {palette: ['cyan']}, 'Zona válida', false);
-
-// ---------- 4. Umbral Otsu ----------
+// ---------- 4. Umbral Otsu (como en sesion_2c) ----------
 // Calculamos umbrales para dNDVI y dBrillo, que deciden cuando un pixel se clasifica como "cambio" y cuando "no cambio"
 function otsu(img, banda) {
   var hist = ee.Dictionary(img.reduceRegion({
-    reducer: ee.Reducer.histogram(255), geometry: aoi, scale: 10, maxPixels: 1e9
-  }).get(banda)); // Primero un histograma de los valores dentro de la AOI a 10 m en 255 intervalos 
+    reducer: ee.Reducer.histogram(255), geometry: aoi, scale: 10, maxPixels: 1e10
+  }).get(banda)); // histograma de los valores dentro de la zona de análisis a 10 m en 255 intervalos
   var counts = ee.Array(hist.get('histogram')); // cuántos píxeles en cada barra
   var means  = ee.Array(hist.get('bucketMeans')); // valor medio de cada barra
-  var size = means.length().get([0]); // número de barras
-  
+  var size   = means.length().get([0]); // número de barras
+
   // la media global para poder calcular la varianza
   var total = counts.reduce('sum', [0]).get([0]); // número total de píxeles
-  var sum = means.multiply(counts).reduce('sum', [0]).get([0]); // la suma total de todos los píxeles
-  var mean = sum.divide(total); // calculamos la media global
-  
-  // para calcular las varianzas 
-  var bss = ee.List.sequence(1, size).map(function (i) {   // probar con cada posible corte i para encontrar el mejor umbral
-    
-    var aC = counts.slice(0, 0, i), aM = means.slice(0, 0, i); // la parte izquierda de counts y means
-    
-    var aCount = aC.reduce('sum', [0]).get([0]); // contar píxeles en izquierda
-    var aMean = aM.multiply(aC).reduce('sum', [0]).get([0]).divide(aCount); // calcular media izquierda
-    
-    var bCount = total.subtract(aCount); // contar píxeles en derecha
-    var bMean = sum.subtract(aCount.multiply(aMean)).divide(bCount); // calcular media derecha
-    
-    return aCount.multiply(aMean.subtract(mean).pow(2)) // calcular la varianza entre izquierda y derecha: nA·(mediaA − media)² + nB·(mediaB − media)²
-      .add(bCount.multiply(bMean.subtract(mean).pow(2))); 
+  var media = means.multiply(counts).reduce('sum', [0]).get([0]).divide(total); // media global
+
+  // probar con cada posible corte i (dejando al menos una barra a cada lado)
+  var bss = ee.List.sequence(1, size.subtract(1)).map(function (i) {
+    var cA = counts.slice(0, 0, i); // barras a la izquierda del corte
+    var nA = cA.reduce('sum', [0]).get([0]); // píxeles en izquierda
+    var mA = means.slice(0, 0, i).multiply(cA).reduce('sum', [0]).get([0]).divide(nA); // media izquierda
+    var nB = total.subtract(nA); // píxeles en derecha
+    var mB = media.multiply(total).subtract(nA.multiply(mA)).divide(nB); // media derecha
+    return nA.multiply(mA.subtract(media).pow(2)) // varianza entre clases: nA·(mA − media)² + nB·(mB − media)²
+      .add(nB.multiply(mB.subtract(media).pow(2)));
   });
-  
-  return means.sort(bss).get([-1]); // cogemos la media de la barra que mejor separe izquierda y derecha (cuando varianza es mayor)           
+
+  // el umbral es el valor de la barra donde empieza el grupo derecho en el corte con varianza máxima
+  return means.slice(0, 1).sort(bss).get([-1]);
 }
 
 var umbralNDVI   = otsu(dNDVI, 'dNDVI'); // calculamos umbral de NDVI
@@ -100,16 +88,29 @@ print('Umbral Otsu dNDVI:', umbralNDVI);
 print('Umbral Otsu dBrillo:', umbralBrillo);
 
 // ---------- 5. Máscara de cambio ----------
-var cambio = dNDVI.lt(umbralNDVI).and(dBrillo.gt(umbralBrillo)).selfMask().rename('cambio'); // dNDVI < umbralNDVI && dBrillo > umbralBrillo
+var cambio = dNDVI.lt(umbralNDVI).and(dBrillo.gt(umbralBrillo)).selfMask(); // dNDVI < umbralNDVI && dBrillo > umbralBrillo
 
-// Quitar manchas pequeñas (ruido): mínimo 10 píxeles conectados (0.1 ha)
+// Quitar manchas pequeñas (ruido, como en sesion_2d): mínimo 10 píxeles conectados (0.1 ha)
 var nPix = cambio.connectedPixelCount(50, true);
-var cambioLimpio = cambio.updateMask(nPix.gte(10));
+var cambioLimpio = cambio.updateMask(nPix.gte(10)).rename('cambio');
 
-// ---------- 6. Visualización ----------
+// ---------- 6. Área total de cambio ----------
+var area = ee.Image.pixelArea().divide(1e6).updateMask(cambioLimpio).rename('km2'); // área de cada píxel en km²
+var areaTotal = area.reduceRegion({
+  reducer: ee.Reducer.sum(), geometry: aoi, scale: 10, maxPixels: 1e10,
+  tileScale: 16   // divide el cálculo en trozos más pequeños para no agotar memoria/tiempo
+}).get('km2');
+print('Área de cambio total (km²):', areaTotal);
+
+// ---------- 7. Visualización ----------
+var visRGB = {bands: ['B4', 'B3', 'B2'], min: 0, max: 2500, gamma: 1.2};
+Map.setOptions('SATELLITE');
 Map.centerObject(aoi, 11);
-Map.addLayer(s2Post, {bands: ['B4','B3','B2'], min: 0, max: 2500, gamma: 1.2}, 'S2 POST', false);
-Map.addLayer(dNDVI,   {min: -0.5, max: 0.5, palette: ['red', 'white', 'green']}, 'dNDVI', false);
-Map.addLayer(dBrillo, {min: -500, max: 500, palette: ['blue', 'white', 'orange']}, 'dBrillo', false);
-Map.addLayer(cambio,       {palette: ['magenta']}, 'Cambio (óptico) bruto', false);
+Map.addLayer(s2Pre, visRGB, 'S2 PRE', false);
+Map.addLayer(s2Post, visRGB, 'S2 POST', false);
+Map.addLayer(zona, {palette: ['cyan']}, 'Zona de análisis (corredor sin nieve)', false);
+Map.addLayer(dNDVI, {min: -0.5, max: 0.5, palette: ['red', 'white', 'green']}, 'dNDVI', false);
+Map.addLayer(dBrillo, {min: -1000, max: 1000, palette: ['blue', 'white', 'orange']}, 'dBrillo', false);
+Map.addLayer(cambio, {palette: ['magenta']}, 'Cambio (óptico) bruto', false);
 Map.addLayer(cambioLimpio, {palette: ['magenta']}, 'Cambio (óptico)');
+Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}), {}, 'Zona de estudio');
