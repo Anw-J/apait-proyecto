@@ -109,3 +109,12 @@ Map.addLayer(dS1, {min: -5, max: 5, palette: ['red', 'white', 'blue']}, 'S1 dif 
 Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}),
   {}, 'Zona de estudio');
 print('Área zona de estudio (km²):', aoi.area(10).divide(1e6)); // área en km²
+
+
+
+// ---------- Exportar AOI como asset ----------
+Export.table.toAsset({
+  collection: ee.FeatureCollection([ee.Feature(aoi, {nombre: 'AOI'})]),
+  description: 'aoi',
+  assetId: 'projects/apait-592700/assets/aoi'
+});
