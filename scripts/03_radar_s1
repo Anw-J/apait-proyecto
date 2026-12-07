@@ -1,0 +1,140 @@
+// 03_radar_s1: cambio de amplitud con Sentinel-1 (base: PRJ_S2_4b_InundacionSAR.js)
+// Dos órbitas (PDF: "probad las dos órbitas"): ASCENDING 85 y DESCENDING 19
+
+// ---------- 0. Zona, fechas y parámetros ----------
+var aoi = ee.FeatureCollection('projects/apait-592700/assets/aoi').geometry(); // mismo AOI que el 01 y el 02
+var PRE  = ['2026-06-01', '2026-08-25'];  // igual que el 01
+var POST = ['2026-08-26', '2026-09-10'];  // POST S1 del 01
+var ESCALA = 10;                          // igual que el 02
+var CAIDA_DB = 3;                         // umbral de bibliografía: cambio mínimo de ±3 dB (S2_4b; Landuyt et al. 2020)
+var PENDIENTE_MAX = 15;                   // máximo valor con el que las detecciones siguen en el cauce (comprobado en el mapa)
+var visVV = {min: -25, max: 0};
+
+Map.setOptions('SATELLITE');
+Map.centerObject(aoi, 11);
+
+// ---------- 1. Función de Otsu (S2_4b, líneas 78–97) ----------
+function otsu(histograma) {
+  histograma = ee.Dictionary(histograma);
+  var cuentas = ee.Array(histograma.get('histogram'));   // píxeles por barra
+  var medias  = ee.Array(histograma.get('bucketMeans')); // valor medio de cada barra
+  var n       = medias.length().get([0]);                // número de barras
+  var total   = cuentas.reduce(ee.Reducer.sum(), [0]).get([0]);                   // píxeles totales
+  var suma    = medias.multiply(cuentas).reduce(ee.Reducer.sum(), [0]).get([0]);
+  var media   = suma.divide(total);                                               // media global
+  var varEntre = ee.List.sequence(1, n.subtract(1)).map(function (i) { // probar cada corte i
+    var cA = cuentas.slice(0, 0, i);                                   // barras a la izquierda
+    var nA = cA.reduce(ee.Reducer.sum(), [0]).get([0]);
+    var mA = medias.slice(0, 0, i).multiply(cA)
+      .reduce(ee.Reducer.sum(), [0]).get([0]).divide(nA);             // media izquierda
+    var nB = total.subtract(nA);
+    var mB = suma.subtract(nA.multiply(mA)).divide(nB);                // media derecha
+    return nA.multiply(mA.subtract(media).pow(2))                      // varianza entre clases
+      .add(nB.multiply(mB.subtract(media).pow(2)));
+  });
+  return medias.slice(0, 0, n.subtract(1)).sort(varEntre).get([-1]);  // corte con varianza máxima
+}
+
+// ---------- 2. Máscaras comunes (no dependen de la órbita) ----------
+var aguaPerm = ee.Image('JRC/GSW1_4/GlobalSurfaceWater').select('occurrence')
+  .gt(80).unmask(0).clip(aoi);                      // agua > 80 % del tiempo (el propio río): no es cambio
+var pendiente = ee.Terrain.slope(ee.Image('USGS/SRTMGL1_003')).clip(aoi); // pendiente (°) con el MDE SRTM
+var llano = pendiente.lt(PENDIENTE_MAX);            // fuera laderas: sombras y layover del radar
+
+Map.addLayer(llano.not().selfMask(), {palette: ['8b4513']}, '2a. Pendiente descartada', false);
+Map.addLayer(aguaPerm.selfMask(), {palette: ['000080']}, '2b. Agua permanente (JRC)', false);
+
+// Superficie en ha de una máscara 0/1, quitando grupos < 10 píxeles (S2_4b, líneas 121–129)
+function limpiarYMedir(mascara) {
+  var m = mascara.rename('m');
+  var tam = m.selfMask().connectedPixelCount({maxSize: 50, eightConnected: true});
+  var limpia = m.updateMask(tam.gte(10)).selfMask();
+  var ha = limpia.multiply(ee.Image.pixelArea()).divide(1e4).reduceRegion({
+    reducer: ee.Reducer.sum(), geometry: aoi, scale: ESCALA, maxPixels: 1e10
+  }).get('m');
+  return {mascara: limpia, ha: ha};
+}
+
+// ---------- 3. Procesar UNA órbita (S2_4b, secciones 1–7) ----------
+function procesarOrbita(sentido, orbita, color) {
+  var et = ' – ' + sentido + ' ' + orbita;          // etiqueta para capas y prints
+
+  // 3.1 Colección S1 de esa órbita (S2_4b, líneas 20–41)
+  var s1Orb = ee.ImageCollection('COPERNICUS/S1_GRD') // ya calibrado, con corrección de terreno y en dB
+    .filterBounds(aoi)
+    .filter(ee.Filter.eq('instrumentMode', 'IW'))
+    .filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV'))
+    .filter(ee.Filter.eq('orbitProperties_pass', sentido))
+    .filter(ee.Filter.eq('relativeOrbitNumber_start', orbita)) // misma geometría en PRE y POST
+    .select('VV');
+
+  // 3.2 PRE = mediana; POST = primera pasada tras el evento (S2_4b, líneas 43–47)
+  var primeraPost = ee.Image(s1Orb.filterDate(POST[0], POST[1]).sort('system:time_start').first());
+  var fechaPost = ee.Date(primeraPost.get('system:time_start'));
+  var nPre = s1Orb.filterDate(PRE[0], PRE[1]).size();                   // nº de imágenes PRE (diapositiva Datos)
+  var vvPre  = s1Orb.filterDate(PRE[0], PRE[1]).median().clip(aoi);
+  var vvPost = s1Orb.filterDate(fechaPost, fechaPost.advance(1, 'day')).mosaic().clip(aoi);
+  Map.addLayer(vvPre,  visVV, '3.2a VV PRE' + et, false);
+  Map.addLayer(vvPost, visVV, '3.2b VV POST' + et, false);
+
+  // 3.3 Filtro del speckle: mediana de 50 m (S2_4b, líneas 58–62)
+  var vvPreS  = vvPre.focalMedian(50, 'circle', 'meters');
+  var vvPostS = vvPost.focalMedian(50, 'circle', 'meters');
+
+  // 3.4 Cambio POST − PRE en dB (S2_4b, líneas 64–68)
+  var cambio = vvPostS.subtract(vvPreS).rename('cambio');
+  Map.addLayer(cambio, {min: -8, max: 8, palette: ['0000ff', 'ffffff', 'ff0000']},
+    '3.4 Cambio VV POST − PRE (dB; azul = baja)' + et, false);
+
+  // 3.5 Histograma del CAMBIO y umbral de Otsu (idea del S2_4b, líneas 70–104, aplicada al cambio)
+  var zona = llano.and(aguaPerm.not());             // solo fondo del valle, sin río permanente
+  var cambioZona = cambio.updateMask(zona);
+  print(ui.Chart.image.histogram({
+    image: cambioZona, region: aoi, scale: ESCALA, maxBuckets: 200, maxPixels: 1e9
+  }).setOptions({title: '3.5 Histograma del cambio POST − PRE (dB)' + et,
+                 hAxis: {title: 'Cambio (dB)'}, legend: {position: 'none'}}));
+  // Otsu sobre el valor absoluto: separa "sin cambio" (cerca de 0) de "cambio" (baja o sube)
+  var umbralOtsu = ee.Number(otsu(cambioZona.abs().reduceRegion({
+    reducer: ee.Reducer.histogram(255, 0.1),
+    geometry: aoi, scale: ESCALA, maxPixels: 1e10, bestEffort: true
+  }).get('cambio')));
+
+  // 3.6 Cambio afectado = señal que BAJA (barro, agua) o que SUBE (roca, depósito rugoso)
+  function clasificar(umbral) {
+    var baja = cambio.lt(ee.Number(umbral).multiply(-1)).and(zona); // baja más que el umbral
+    var sube = cambio.gt(umbral).and(zona);                          // sube más que el umbral
+    return {
+      baja:  limpiarYMedir(baja),
+      sube:  limpiarYMedir(sube),
+      total: limpiarYMedir(baja.or(sube))
+    };
+  }
+  var conOtsu = clasificar(umbralOtsu);   // umbral de los datos
+  var conBib  = clasificar(CAIDA_DB);     // umbral de bibliografía (3 dB)
+
+  Map.addLayer(conOtsu.total.mascara, {palette: [color]}, '3.6 Cambio S1 (Otsu)' + et);
+  Map.addLayer(conBib.total.mascara, {palette: ['ffffff']}, '3.6 Cambio S1 (bibliografía 3 dB)' + et, false);
+  Map.addLayer(conOtsu.baja.mascara, {palette: ['0000ff']}, '3.6a Otsu: señal baja' + et, false);
+  Map.addLayer(conOtsu.sube.mascara, {palette: ['ff0000']}, '3.6b Otsu: señal sube' + et, false);
+
+  // 3.7 Resumen de esta órbita (para la tabla de la presentación)
+  print('RESUMEN' + et, ee.Dictionary({
+    fecha_post: fechaPost.format('YYYY-MM-dd'),
+    n_pasadas_pre: nPre,
+    umbral_otsu_dB: umbralOtsu,
+    umbral_bibliografia_dB: CAIDA_DB,
+    ha_otsu_total: conOtsu.total.ha,
+    ha_otsu_baja: conOtsu.baja.ha,
+    ha_otsu_sube: conOtsu.sube.ha,
+    ha_bibliografia_total: conBib.total.ha
+  }));
+
+  return conOtsu.total.mascara;
+}
+
+// ---------- 4. Ejecutar las dos órbitas ----------
+var mascaraAsc  = procesarOrbita('ASCENDING', 85, '0000ff');  // azul
+var mascaraDesc = procesarOrbita('DESCENDING', 19, '00ff00'); // verde
+
+Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}),
+  {}, 'Zona de estudio');
