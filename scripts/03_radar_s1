@@ -13,7 +13,7 @@ var visVV = {min: -25, max: 0};
 Map.setOptions('SATELLITE');
 Map.centerObject(aoi, 11);
 
-// ---------- 1. Función de Otsu (S2_4b, líneas 78–97) ----------
+// ---------- 1. Función de Otsu (78–97) ----------
 function otsu(histograma) {
   histograma = ee.Dictionary(histograma);
   var cuentas = ee.Array(histograma.get('histogram'));   // píxeles por barra
@@ -44,7 +44,7 @@ var llano = pendiente.lt(PENDIENTE_MAX);            // fuera laderas: sombras y 
 Map.addLayer(llano.not().selfMask(), {palette: ['8b4513']}, '2a. Pendiente descartada', false);
 Map.addLayer(aguaPerm.selfMask(), {palette: ['000080']}, '2b. Agua permanente (JRC)', false);
 
-// Superficie en ha de una máscara 0/1, quitando grupos < 10 píxeles (S2_4b, líneas 121–129)
+// Superficie en ha de una máscara 0/1, quitando grupos < 10 píxeles (121–129)
 function limpiarYMedir(mascara) {
   var m = mascara.rename('m');
   var tam = m.selfMask().connectedPixelCount({maxSize: 50, eightConnected: true});
@@ -55,11 +55,11 @@ function limpiarYMedir(mascara) {
   return {mascara: limpia, ha: ha};
 }
 
-// ---------- 3. Procesar UNA órbita (S2_4b, secciones 1–7) ----------
+// ---------- 3. Procesar UNA órbita (secciones 1–7) ----------
 function procesarOrbita(sentido, orbita, color) {
   var et = ' – ' + sentido + ' ' + orbita;          // etiqueta para capas y prints
 
-  // 3.1 Colección S1 de esa órbita (S2_4b, líneas 20–41)
+  // 3.1 Colección S1 de esa órbita (20–41)
   var s1Orb = ee.ImageCollection('COPERNICUS/S1_GRD') // ya calibrado, con corrección de terreno y en dB
     .filterBounds(aoi)
     .filter(ee.Filter.eq('instrumentMode', 'IW'))
@@ -68,7 +68,7 @@ function procesarOrbita(sentido, orbita, color) {
     .filter(ee.Filter.eq('relativeOrbitNumber_start', orbita)) // misma geometría en PRE y POST
     .select('VV');
 
-  // 3.2 PRE = mediana; POST = primera pasada tras el evento (S2_4b, líneas 43–47)
+  // 3.2 PRE = mediana; POST = primera pasada tras el evento (43–47)
   var primeraPost = ee.Image(s1Orb.filterDate(POST[0], POST[1]).sort('system:time_start').first());
   var fechaPost = ee.Date(primeraPost.get('system:time_start'));
   var nPre = s1Orb.filterDate(PRE[0], PRE[1]).size();                   // nº de imágenes PRE (diapositiva Datos)
@@ -77,16 +77,16 @@ function procesarOrbita(sentido, orbita, color) {
   Map.addLayer(vvPre,  visVV, '3.2a VV PRE' + et, false);
   Map.addLayer(vvPost, visVV, '3.2b VV POST' + et, false);
 
-  // 3.3 Filtro del speckle: mediana de 50 m (S2_4b, líneas 58–62)
+  // 3.3 Filtro del speckle: mediana de 50 m (58–62)
   var vvPreS  = vvPre.focalMedian(50, 'circle', 'meters');
   var vvPostS = vvPost.focalMedian(50, 'circle', 'meters');
 
-  // 3.4 Cambio POST − PRE en dB (S2_4b, líneas 64–68)
+  // 3.4 Cambio POST − PRE en dB (64–68)
   var cambio = vvPostS.subtract(vvPreS).rename('cambio');
   Map.addLayer(cambio, {min: -8, max: 8, palette: ['0000ff', 'ffffff', 'ff0000']},
     '3.4 Cambio VV POST − PRE (dB; azul = baja)' + et, false);
 
-  // 3.5 Histograma del CAMBIO y umbral de Otsu (idea del S2_4b, líneas 70–104, aplicada al cambio)
+  // 3.5 Histograma del CAMBIO y umbral de Otsu (70–104, aplicada al cambio)
   var zona = llano.and(aguaPerm.not());             // solo fondo del valle, sin río permanente
   var cambioZona = cambio.updateMask(zona);
   print(ui.Chart.image.histogram({
@@ -138,3 +138,11 @@ var mascaraDesc = procesarOrbita('DESCENDING', 19, '00ff00'); // verde
 
 Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}),
   {}, 'Zona de estudio');
+  
+// ---------- 5. Exportar la máscara radar (ASC 85) como asset para el 04 ----------
+Export.image.toAsset({
+  image: mascaraAsc.unmask(0).clip(aoi).toByte().rename('cambio'), // 0 = sin cambio, 1 = cambio
+  description: 'mascara_s1',
+  assetId: 'projects/apait-592700/assets/mascara_s1',
+  region: aoi, scale: ESCALA, maxPixels: 1e10
+});
