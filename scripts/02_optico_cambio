@@ -1,21 +1,7 @@
-/**** Start of imports. If edited, may not auto-convert in the playground. ****/
-var geometry = 
-    /* color: #0000ff */
-    /* shown: false */
-    ee.Geometry.Polygon(
-        [[[85.16593957687247, 28.08473396188436],
-          [85.09796167159904, 27.86521275763041],
-          [85.16868615890372, 27.86521275763041],
-          [85.24215722823966, 28.06352905778314],
-          [85.3430941178881, 28.125314526390017],
-          [85.57655359054435, 28.18343304273942],
-          [85.57998681808341, 28.247568893947562],
-          [85.32798791671622, 28.19251121010577]]]);
-/***** End of imports. If edited, may not auto-convert in the playground. *****/
 // 02_optico_cambio: pérdida de vegetación + aumento de brillo con Sentinel-2
 
 // ---------- 1. Zona y fechas ----------
-var aoi = geometry;
+var aoi = ee.FeatureCollection('projects/apait-592700/assets/aoi').geometry();
 var PRE_INI = '2026-06-01', PRE_FIN = '2026-08-25';
 var POST_S2_INI = '2026-09-28', POST_S2_FIN = '2026-10-15';
 
