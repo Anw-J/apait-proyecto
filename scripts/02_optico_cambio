@@ -1,0 +1,106 @@
+/**** Start of imports. If edited, may not auto-convert in the playground. ****/
+var geometry = 
+    /* color: #0000ff */
+    /* shown: false */
+    ee.Geometry.Polygon(
+        [[[85.16593957687247, 28.08473396188436],
+          [85.09796167159904, 27.86521275763041],
+          [85.16868615890372, 27.86521275763041],
+          [85.24215722823966, 28.06352905778314],
+          [85.3430941178881, 28.125314526390017],
+          [85.57655359054435, 28.18343304273942],
+          [85.57998681808341, 28.247568893947562],
+          [85.32798791671622, 28.19251121010577]]]);
+/***** End of imports. If edited, may not auto-convert in the playground. *****/
+// 02_optico_cambio: pérdida de vegetación + aumento de brillo con Sentinel-2
+
+// ---------- 1. Zona y fechas ----------
+var aoi = geometry;
+var PRE_INI = '2026-06-01', PRE_FIN = '2026-08-25';
+var POST_S2_INI = '2026-09-28', POST_S2_FIN = '2026-10-15';
+
+// ---------- 2. Composites S2 sin nubes (igual que en 01) ----------
+var s2 = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED');
+var csPlus = ee.ImageCollection('GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED');
+var UMBRAL_CS = 0.60;
+function compuestoS2(ini, fin) {
+  return s2.filterBounds(aoi).filterDate(ini, fin)
+    .linkCollection(csPlus, ['cs_cdf'])
+    .map(function (img) { return img.updateMask(img.select('cs_cdf').gte(UMBRAL_CS)); })
+    .median().clip(aoi);
+}
+var s2Pre  = compuestoS2(PRE_INI, PRE_FIN);
+var s2Post = compuestoS2(POST_S2_INI, POST_S2_FIN);
+
+// ---------- 3. Índices ----------
+function ndvi(img)   { return img.normalizedDifference(['B8', 'B4']); } // (B8 − B4) / (B8 + B4) para ver vegetación
+function brillo(img) { return img.select(['B2', 'B3', 'B4']).reduce(ee.Reducer.mean()); } // brillo visible (media de RGB)
+
+var dNDVI   = ndvi(s2Post).subtract(ndvi(s2Pre)).rename('dNDVI'); // (NDVI_POST − NDVI_PRE) negativo = pérdida de vegetación
+var dBrillo = brillo(s2Post).subtract(brillo(s2Pre)).rename('dBrillo'); // (brillo_POST − brillo_PRE) positivo = más claro (lodo/roca)
+
+// ---------- 3b. Máscara de zona válida ----------
+// Nieve/hielo en POST o PRE (NDSI alto, como en sesion_3_2b)
+function ndsi(img) { return img.normalizedDifference(['B3', 'B11']); }
+var sinNieve = ndsi(s2Post).lt(0.4).and(ndsi(s2Pre).lt(0.4));
+
+// Pendiente: los depósitos del flujo están en el fondo del valle
+var dem = ee.Image('NASA/NASADEM_HGT/001').select('elevation');
+var pendiente = ee.Terrain.slope(dem);
+var llano = pendiente.lt(25);
+
+// Antes tenía que haber vegetación (si no, no puede "perderla")
+var vegPre = ndvi(s2Pre).gt(0.2);
+
+var valida = sinNieve.and(llano).and(vegPre);
+dNDVI   = dNDVI.updateMask(valida);
+dBrillo = dBrillo.updateMask(valida);
+Map.addLayer(valida.selfMask(), {palette: ['cyan']}, 'Zona válida', false);
+
+// ---------- 4. Umbral Otsu ----------
+// Calculamos umbrales para dNDVI y dBrillo, que deciden cuando un pixel se clasifica como "cambio" y cuando "no cambio"
+function otsu(img, banda) {
+  var hist = ee.Dictionary(img.reduceRegion({
+    reducer: ee.Reducer.histogram(255), geometry: aoi, scale: 10, maxPixels: 1e9
+  }).get(banda)); // Primero un histograma de los valores dentro de la AOI a 10 m en 255 intervalos 
+  var counts = ee.Array(hist.get('histogram')); // cuántos píxeles en cada barra
+  var means  = ee.Array(hist.get('bucketMeans')); // valor medio de cada barra
+  var size = means.length().get([0]); // número de barras
+  
+  // la media global para poder calcular la varianza
+  var total = counts.reduce('sum', [0]).get([0]); // número total de píxeles
+  var sum = means.multiply(counts).reduce('sum', [0]).get([0]); // la suma total de todos los píxeles
+  var mean = sum.divide(total); // calculamos la media global
+  
+  // para calcular las varianzas 
+  var bss = ee.List.sequence(1, size).map(function (i) {   // probar con cada posible corte i para encontrar el mejor umbral
+    
+    var aC = counts.slice(0, 0, i), aM = means.slice(0, 0, i); // la parte izquierda de counts y means
+    
+    var aCount = aC.reduce('sum', [0]).get([0]); // contar píxeles en izquierda
+    var aMean = aM.multiply(aC).reduce('sum', [0]).get([0]).divide(aCount); // calcular media izquierda
+    
+    var bCount = total.subtract(aCount); // contar píxeles en derecha
+    var bMean = sum.subtract(aCount.multiply(aMean)).divide(bCount); // calcular media derecha
+    
+    return aCount.multiply(aMean.subtract(mean).pow(2)) // calcular la varianza entre izquierda y derecha: nA·(mediaA − media)² + nB·(mediaB − media)²
+      .add(bCount.multiply(bMean.subtract(mean).pow(2))); 
+  });
+  
+  return means.sort(bss).get([-1]); // cogemos la media de la barra que mejor separe izquierda y derecha (cuando varianza es mayor)           
+}
+
+var umbralNDVI   = otsu(dNDVI, 'dNDVI'); // calculamos umbral de NDVI
+var umbralBrillo = otsu(dBrillo, 'dBrillo'); // calculamos umbral de Brillo
+print('Umbral Otsu dNDVI:', umbralNDVI);
+print('Umbral Otsu dBrillo:', umbralBrillo);
+
+// ---------- 5. Máscara de cambio ----------
+var cambio = dNDVI.lt(umbralNDVI).and(dBrillo.gt(umbralBrillo)).selfMask().rename('cambio'); // dNDVI < umbralNDVI && dBrillo > umbralBrillo
+
+// ---------- 6. Visualización ----------
+Map.centerObject(aoi, 11);
+Map.addLayer(s2Post, {bands: ['B4','B3','B2'], min: 0, max: 2500, gamma: 1.2}, 'S2 POST', false);
+Map.addLayer(dNDVI,   {min: -0.5, max: 0.5, palette: ['red', 'white', 'green']}, 'dNDVI', false);
+Map.addLayer(dBrillo, {min: -500, max: 500, palette: ['blue', 'white', 'orange']}, 'dBrillo', false);
+Map.addLayer(cambio,  {palette: ['magenta']}, 'Cambio (óptico)');
