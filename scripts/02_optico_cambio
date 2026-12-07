@@ -6,17 +6,8 @@ var PRE_INI = '2026-06-01', PRE_FIN = '2026-08-25';
 var POST_S2_INI = '2026-09-28', POST_S2_FIN = '2026-10-15';
 
 // ---------- 2. Composites S2 sin nubes (igual que en 01) ----------
-var s2 = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED');
-var csPlus = ee.ImageCollection('GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED');
-var UMBRAL_CS = 0.60;
-function compuestoS2(ini, fin) {
-  return s2.filterBounds(aoi).filterDate(ini, fin)
-    .linkCollection(csPlus, ['cs_cdf'])
-    .map(function (img) { return img.updateMask(img.select('cs_cdf').gte(UMBRAL_CS)); })
-    .median().clip(aoi);
-}
-var s2Pre  = compuestoS2(PRE_INI, PRE_FIN);
-var s2Post = compuestoS2(POST_S2_INI, POST_S2_FIN);
+var s2Pre  = ee.Image('projects/apait-592700/assets/s2_pre');
+var s2Post = ee.Image('projects/apait-592700/assets/s2_post');
 
 // ---------- 3. Índices ----------
 function ndvi(img) { return img.normalizedDifference(['B8', 'B4']); } // (B8 − B4) / (B8 + B4) para ver vegetación
