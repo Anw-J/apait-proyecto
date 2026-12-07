@@ -7,7 +7,7 @@ var PRE  = ['2026-06-01', '2026-08-25'];  // igual que el 01
 var POST = ['2026-08-26', '2026-09-10'];  // POST S1 del 01
 var ESCALA = 10;                          // igual que el 02
 var CAIDA_DB = 3;                         // umbral de bibliografía: cambio mínimo de ±3 dB (S2_4b; Landuyt et al. 2020)
-var PENDIENTE_MAX = 15;                   // máximo valor con el que las detecciones siguen en el cauce (comprobado en el mapa)
+var PENDIENTE_MAX = 30;                   // máximo valor con el que las detecciones siguen en el cauce (comprobado en el mapa)
 var visVV = {min: -25, max: 0};
 
 Map.setOptions('SATELLITE');
@@ -133,15 +133,20 @@ function procesarOrbita(sentido, orbita, color) {
 }
 
 // ---------- 4. Ejecutar las dos órbitas ----------
+// ---------- 4. Ejecutar las dos órbitas ----------
 var mascaraAsc  = procesarOrbita('ASCENDING', 85, '0000ff');  // azul
 var mascaraDesc = procesarOrbita('DESCENDING', 19, '00ff00'); // verde
+// Unión: ASC mira al este y DESC al oeste; cada una ve laderas que la otra tiene en sombra/layover
+var mascaraS1 = mascaraAsc.unmask(0).or(mascaraDesc.unmask(0));
+Map.addLayer(mascaraS1.selfMask(), {palette: ['00ffff']}, '4. Cambio S1 (unión ASC 85 + DESC 19)');
+print('ha unión ASC 85 + DESC 19:', limpiarYMedir(mascaraS1).ha);
 
 Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}),
   {}, 'Zona de estudio');
   
 // ---------- 5. Exportar la máscara radar (ASC 85) como asset para el 04 ----------
 Export.image.toAsset({
-  image: mascaraAsc.unmask(0).clip(aoi).toByte().rename('cambio'), // 0 = sin cambio, 1 = cambio
+    image: mascaraS1.clip(aoi).toByte().rename('cambio'), // 0 = sin cambio, 1 = cambio (unión de órbitas)
   description: 'cambio_radar',
   assetId: 'projects/apait-592700/assets/cambio_radar',
     region: aoi, scale: ESCALA, crs: 'EPSG:32645', maxPixels: 1e10   // misma proyección que cambio_optico
