@@ -153,7 +153,7 @@ var geometry =
 /**
  * 01_aoi_datos
  * Zona de estudio y datos PRE / POST del evento del 26 ago 2026
- * (colapso en el Langtang Lirung y flujo por el Trishuli).
+ * (colapso en la ladera norte del Langtang Lirung; flujo por el Lhende Khola y el Trishuli).
  *
  * La zona de estudio es el polígono dibujado a mano en los imports (geometry).
  */
@@ -164,8 +164,8 @@ var aoi = geometry;  // polígono dibujado a mano (import 'geometry')
 // ---------- 2. Fechas ----------
 // Evento: colapso glaciar del Langtang Lirung, 26 ago 2026
 
-// PRE (común a S1 y S2): estado antes del evento.
-// Ventana larga para tener píxeles sin nubes (muchas nubes por el monzón).
+// PRE (común a S1 y S2): estado antes del evento (6 semanas antes del 26 ago).
+// Las escenas con muchas nubes del monzón se descartan en compuestoS2.
 var PRE_INI = '2026-07-15';
 var PRE_FIN = '2026-08-25';
 
@@ -200,11 +200,11 @@ var UMBRAL_CS = 0.60;  // nota minima 0.6/1 para cada píxel para tener menos nu
 
 // Función que devuelva una sola imagen dada fecha inicio y fecha fin
 function compuestoS2(ini, fin) {
-  var csFiltered = csPlus.filterBounds(aoi).filterDate(ini, fin);
+  var cs = csPlus.filterBounds(aoi).filterDate(ini, fin); // Cloud Score+ solo de la zona y fechas
   var col = s2.filterBounds(aoi).filterDate(ini, fin) // filtrar por zona y fecha
     .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 60)) // descartar escenas casi todo nubes (monzón)
     .select(['B2', 'B3', 'B4', 'B8', 'B11', 'B12']) // solo las bandas que usamos (menos memoria)
-    .linkCollection(csFiltered, ['cs_cdf']) // añadir banda 'cs_cdf' de csPlus a cada imagen de S2
+    .linkCollection(cs, ['cs_cdf']) // añadir banda 'cs_cdf' de cs a cada imagen de S2
     .map(function (img) { // aplica esta función a cada imagen
       return img.updateMask(img.select('cs_cdf').gte(UMBRAL_CS)).select(['B2', 'B3', 'B4', 'B8', 'B11', 'B12']); // máscara de nubes y quitar cs_cdf
     });
@@ -229,7 +229,7 @@ Map.addLayer(s2Pre,  visSWIR, 'S2 PRE falso color', false);
 Map.addLayer(s2Post, visSWIR, 'S2 POST falso color', false);
 
 // Nº de fechas sin nubes que entran en cada píxel del POST (rojo = pocas, verde = muchas)
-var nValidas = s2.filterBounds(aoi).filterDate(POST_S2_INI, POST_S2_FIN)
+var nValidas = s2.filterBounds(aoi).filterDate(POST_S2_INI, POST_S2_FIN).filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 60))
   .linkCollection(csPlus.filterBounds(aoi).filterDate(POST_S2_INI, POST_S2_FIN), ['cs_cdf'])
   .map(function (img) { return img.updateMask(img.select('cs_cdf').gte(UMBRAL_CS)); })
   .select('B4').count().clip(aoi);
@@ -261,14 +261,13 @@ Export.table.toAsset({
 });
 
 // ---------- Exportar composites S2 como assets ----------
-var bandas = ['B2', 'B3', 'B4', 'B8', 'B11', 'B12'];   // solo las que usamos
 Export.image.toAsset({
-  image: s2Pre.select(bandas), description: 's2_pre',
+  image: s2Pre, description: 's2_pre',
   assetId: 'projects/apait-592700/assets/s2_pre',
   region: aoi, scale: 10, crs: 'EPSG:32645', maxPixels: 1e10
 });
 Export.image.toAsset({
-  image: s2Post.select(bandas), description: 's2_post',
+  image: s2Post, description: 's2_post',
   assetId: 'projects/apait-592700/assets/s2_post',
   region: aoi, scale: 10, crs: 'EPSG:32645', maxPixels: 1e10
 });
