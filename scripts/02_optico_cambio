@@ -26,18 +26,13 @@ function ndsi(img) { return img.normalizedDifference(['B3', 'B11']); } // nieve/
 var dNDVI   = ndvi(s2Post).subtract(ndvi(s2Pre)).rename('dNDVI'); // (NDVI_POST − NDVI_PRE) negativo = pérdida de vegetación
 var dBrillo = brillo(s2Post).subtract(brillo(s2Pre)).rename('dBrillo'); // (brillo_POST − brillo_PRE) positivo = más claro (lodo/roca)
 
-// ---------- 3b. Zona de análisis: corredor del río sin nieve ----------
-// Corredor: agua máxima histórica (JRC, como en sesion_2b) + 150 m a cada lado, porque el flujo va pegado al río
-var aguaMax  = ee.Image('JRC/GSW1_4/GlobalSurfaceWater').select('max_extent').unmask(0);
-var corredor = aguaMax.focalMax(150, 'circle', 'meters');
-
-// Sin nieve en PRE ni POST (la nieve nueva de octubre también es clara y sin NDVI)
+// ---------- 3b. Zona de análisis: sin nieve ----------
+// Sin nieve en PRE ni POST (NDSI, como en sesion_3_2b): la nieve es clara y sin NDVI, parecería depósito
 var sinNieve = ndsi(s2Pre).lt(0.4).and(ndsi(s2Post).lt(0.4));
 
-var zona = corredor.and(sinNieve).selfMask().clip(aoi);
+var zona = sinNieve.selfMask().clip(aoi);
 dNDVI   = dNDVI.updateMask(zona);
 dBrillo = dBrillo.updateMask(zona);
-// Nota: sin máscara de pendiente, porque el DEM de 30 m marcaba el fondo de los valles estrechos como pendiente y borraba los depósitos
 
 // ---------- 4. Umbral Otsu (como en sesion_2c) ----------
 // Calculamos umbrales para dNDVI y dBrillo, que deciden cuando un pixel se clasifica como "cambio" y cuando "no cambio"
@@ -94,7 +89,6 @@ Map.setOptions('SATELLITE');
 Map.centerObject(aoi, 11);
 Map.addLayer(s2Pre, visRGB, 'S2 PRE', false);
 Map.addLayer(s2Post, visRGB, 'S2 POST', false);
-Map.addLayer(zona, {palette: ['cyan']}, 'Zona de análisis (corredor sin nieve)', false);
 Map.addLayer(dNDVI, {min: -0.5, max: 0.5, palette: ['red', 'white', 'green']}, 'dNDVI', false);
 Map.addLayer(dBrillo, {min: -1000, max: 1000, palette: ['blue', 'white', 'orange']}, 'dBrillo', false);
 Map.addLayer(cambio, {palette: ['magenta']}, 'Cambio (óptico) bruto', false);
