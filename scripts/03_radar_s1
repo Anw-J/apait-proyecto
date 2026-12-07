@@ -142,7 +142,7 @@ Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fil
 // ---------- 5. Exportar la máscara radar (ASC 85) como asset para el 04 ----------
 Export.image.toAsset({
   image: mascaraAsc.unmask(0).clip(aoi).toByte().rename('cambio'), // 0 = sin cambio, 1 = cambio
-  description: 'mascara_s1',
-  assetId: 'projects/apait-592700/assets/mascara_s1',
-  region: aoi, scale: ESCALA, maxPixels: 1e10
+  description: 'cambio_radar',
+  assetId: 'projects/apait-592700/assets/cambio_radar',
+    region: aoi, scale: ESCALA, crs: 'EPSG:32645', maxPixels: 1e10   // misma proyección que cambio_optico
 });
