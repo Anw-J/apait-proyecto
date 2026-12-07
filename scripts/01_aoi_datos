@@ -214,3 +214,18 @@ Export.table.toAsset({
   description: 'aoi',
   assetId: 'projects/apait-592700/assets/aoi'
 });
+
+// ---------- Exportar composites S2 como assets ----------
+var bandas = ['B2', 'B3', 'B4', 'B8', 'B11', 'B12'];   // solo las que usamos
+Export.image.toAsset({
+  image: s2Pre.select(bandas), description: 's2_pre',
+  assetId: 'projects/apait-592700/assets/s2_pre',
+  region: aoi, scale: 10, crs: 'EPSG:32645', maxPixels: 1e10
+});
+Export.image.toAsset({
+  image: s2Post.select(bandas), description: 's2_post',
+  assetId: 'projects/apait-592700/assets/s2_post',
+  region: aoi, scale: 10, crs: 'EPSG:32645', maxPixels: 1e10
+});
+
+
