@@ -47,12 +47,16 @@ var sinNieve = ndsi(s2Post).lt(0.4).and(ndsi(s2Pre).lt(0.4));
 // Pendiente: los depósitos del flujo están en el fondo del valle
 var dem = ee.Image('NASA/NASADEM_HGT/001').select('elevation');
 var pendiente = ee.Terrain.slope(dem);
-var llano = pendiente.lt(25);
+var llano = pendiente.lt(30);
 
 // Antes tenía que haber vegetación (si no, no puede "perderla")
 var vegPre = ndvi(s2Pre).gt(0.2);
 
-var valida = sinNieve.and(llano).and(vegPre);
+// Corredor del río: 150 m a cada lado del agua máxima histórica (JRC)
+var agua = ee.Image('JRC/GSW1_4/GlobalSurfaceWater').select('max_extent');
+var corredor = agua.focalMax(150, 'circle', 'meters');
+
+var valida = sinNieve.and(llano).and(vegPre).and(corredor);
 dNDVI   = dNDVI.updateMask(valida);
 dBrillo = dBrillo.updateMask(valida);
 Map.addLayer(valida.selfMask(), {palette: ['cyan']}, 'Zona válida', false);
@@ -98,9 +102,14 @@ print('Umbral Otsu dBrillo:', umbralBrillo);
 // ---------- 5. Máscara de cambio ----------
 var cambio = dNDVI.lt(umbralNDVI).and(dBrillo.gt(umbralBrillo)).selfMask().rename('cambio'); // dNDVI < umbralNDVI && dBrillo > umbralBrillo
 
+// Quitar manchas pequeñas (ruido): mínimo 10 píxeles conectados (0.1 ha)
+var nPix = cambio.connectedPixelCount(50, true);
+var cambioLimpio = cambio.updateMask(nPix.gte(10));
+
 // ---------- 6. Visualización ----------
 Map.centerObject(aoi, 11);
 Map.addLayer(s2Post, {bands: ['B4','B3','B2'], min: 0, max: 2500, gamma: 1.2}, 'S2 POST', false);
 Map.addLayer(dNDVI,   {min: -0.5, max: 0.5, palette: ['red', 'white', 'green']}, 'dNDVI', false);
 Map.addLayer(dBrillo, {min: -500, max: 500, palette: ['blue', 'white', 'orange']}, 'dBrillo', false);
-Map.addLayer(cambio,  {palette: ['magenta']}, 'Cambio (óptico)');
+Map.addLayer(cambio,       {palette: ['magenta']}, 'Cambio (óptico) bruto', false);
+Map.addLayer(cambioLimpio, {palette: ['magenta']}, 'Cambio (óptico)');
