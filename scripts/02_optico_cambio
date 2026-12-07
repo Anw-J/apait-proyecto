@@ -18,8 +18,8 @@ var dBrillo = brillo(s2Post).subtract(brillo(s2Pre)).rename('dBrillo'); // (bril
 // ---------- 3b. Zona de análisis: sin nieve ----------
 // Sin nieve en PRE ni POST (NDSI, como en sesion_3_2b): la nieve es clara y sin NDVI, parecería depósito
 var sinNieve = ndsi(s2Pre).lt(0.4).and(ndsi(s2Post).lt(0.4));
-
 var zona = sinNieve.selfMask().clip(aoi);
+
 dNDVI   = dNDVI.updateMask(zona);
 dBrillo = dBrillo.updateMask(zona);
 
