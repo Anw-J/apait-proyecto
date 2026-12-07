@@ -1,11 +1,9 @@
 // 02_optico_cambio: pérdida de vegetación + aumento de brillo con Sentinel-2
 
-// ---------- 1. Zona y fechas ----------
+// ---------- 1. Zona ----------
 var aoi = ee.FeatureCollection('projects/apait-592700/assets/aoi').geometry();
-var PRE_INI = '2026-06-01', PRE_FIN = '2026-08-25';
-var POST_S2_INI = '2026-09-28', POST_S2_FIN = '2026-10-15';
 
-// ---------- 2. Composites S2 sin nubes (igual que en 01) ----------
+// ---------- 2. Composites S2 sin nubes (exportados desde 01) ----------
 var s2Pre  = ee.Image('projects/apait-592700/assets/s2_pre');
 var s2Post = ee.Image('projects/apait-592700/assets/s2_post');
 
@@ -85,3 +83,12 @@ Map.addLayer(dBrillo, {min: -1000, max: 1000, palette: ['blue', 'white', 'orange
 Map.addLayer(cambio, {palette: ['magenta']}, 'Cambio (óptico) bruto', false);
 Map.addLayer(cambioLimpio, {palette: ['magenta']}, 'Cambio (óptico)');
 Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}), {}, 'Zona de estudio');
+
+// ---------- 8. Exportar máscara de cambio óptico ----------
+Export.image.toAsset({
+  image: cambioLimpio.unmask(0).toByte().clip(aoi), description: 'cambio_optico',
+  assetId: 'projects/apait-592700/assets/cambio_optico',
+  region: aoi, scale: 10, crs: 'EPSG:32645', maxPixels: 1e10
+});
+
+
