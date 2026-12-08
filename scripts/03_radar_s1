@@ -7,7 +7,7 @@ var PRE  = ['2026-06-01', '2026-08-25'];
 var POST = ['2026-08-26', '2026-09-10'];  // POST S1 del 01
 var ESCALA = 10;                          // igual que el 02
 var CAIDA_DB = 3;                         // umbral de bibliografía: cambio mínimo de ±3 dB (S2_4b; Landuyt et al. 2020)
-var PENDIENTE_MAX = 40;                   // máximo valor con el que las detecciones siguen en el cauce (comprobado en el mapa)
+var PENDIENTE_MAX = 25;                   // máximo valor con el que las detecciones siguen en el cauce (comprobado en el mapa)
 var visVV = {min: -25, max: 0};
 
 Map.setOptions('SATELLITE');
