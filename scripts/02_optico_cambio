@@ -81,7 +81,7 @@ Map.addLayer(s2Post, visRGB, 'S2 POST', false);
 Map.addLayer(dNDVI, {min: -0.5, max: 0.5, palette: ['red', 'white', 'green']}, 'dNDVI', false);
 Map.addLayer(dBrillo, {min: -1000, max: 1000, palette: ['blue', 'white', 'orange']}, 'dBrillo', false);
 Map.addLayer(cambio, {palette: ['magenta']}, 'Cambio (óptico) bruto', false);
-Map.addLayer(cambioLimpio, {palette: ['magenta']}, 'Cambio (óptico)');
+Map.addLayer(cambioLimpio, {palette: ['magenta']}, 'Cambio (óptico)', false);
 Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}), {}, 'Zona de estudio');
 
 // ---------- 8. Exportar máscara de cambio óptico ----------
