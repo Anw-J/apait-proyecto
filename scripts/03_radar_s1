@@ -3,7 +3,7 @@
 
 // ---------- 0. Zona, fechas y parámetros ----------
 var aoi = ee.FeatureCollection('projects/apait-592700/assets/aoi').geometry(); // mismo AOI que el 01 y el 02
-var PRE  = ['2026-06-01', '2026-08-25'];  // igual que el 01
+var PRE  = ['2026-06-01', '2026-08-25'];  
 var POST = ['2026-08-26', '2026-09-10'];  // POST S1 del 01
 var ESCALA = 10;                          // igual que el 02
 var CAIDA_DB = 3;                         // umbral de bibliografía: cambio mínimo de ±3 dB (S2_4b; Landuyt et al. 2020)
@@ -112,7 +112,7 @@ function procesarOrbita(sentido, orbita, color) {
   var conOtsu = clasificar(umbralOtsu);   // umbral de los datos
   var conBib  = clasificar(CAIDA_DB);     // umbral de bibliografía (3 dB)
 
-  Map.addLayer(conOtsu.total.mascara, {palette: [color]}, '3.6 Cambio S1 (Otsu)' + et);
+  Map.addLayer(conOtsu.total.mascara, {palette: [color]}, '3.6 Cambio S1 (Otsu)' + et, false);
   Map.addLayer(conBib.total.mascara, {palette: ['ffffff']}, '3.6 Cambio S1 (bibliografía 3 dB)' + et, false);
   Map.addLayer(conOtsu.baja.mascara, {palette: ['0000ff']}, '3.6a Otsu: señal baja' + et, false);
   Map.addLayer(conOtsu.sube.mascara, {palette: ['ff0000']}, '3.6b Otsu: señal sube' + et, false);
@@ -138,13 +138,13 @@ var mascaraAsc  = procesarOrbita('ASCENDING', 85, '0000ff');  // azul
 var mascaraDesc = procesarOrbita('DESCENDING', 19, '00ff00'); // verde
 // Unión: ASC mira al este y DESC al oeste; cada una ve laderas que la otra tiene en sombra/layover
 var mascaraS1 = mascaraAsc.unmask(0).or(mascaraDesc.unmask(0));
-Map.addLayer(mascaraS1.selfMask(), {palette: ['00ffff']}, '4. Cambio S1 (unión ASC 85 + DESC 19)');
+Map.addLayer(mascaraS1.selfMask(), {palette: ['00ffff']}, '4. Cambio S1 (unión ASC 85 + DESC 19)', false);
 print('ha unión ASC 85 + DESC 19:', limpiarYMedir(mascaraS1).ha);
 
 Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}),
   {}, 'Zona de estudio');
   
-// ---------- 5. Exportar la máscara radar (ASC 85) como asset para el 04 ----------
+// ---------- 5. Exportar la máscara radar como asset para el 04 ----------
 Export.image.toAsset({
     image: mascaraS1.clip(aoi).toByte().rename('cambio'), // 0 = sin cambio, 1 = cambio (unión de órbitas)
   description: 'cambio_radar',
