@@ -31,7 +31,7 @@ var afectado = optico.or(radar).rename('afectado');
 
 // Quitar manchas pequeñas (como en el 02 y 03): mínimo 10 píxeles conectados
 var tam = afectado.selfMask().connectedPixelCount({maxSize: 50, eightConnected: true});
-var afectadoLimpio = afectado.updateMask(tam.gte(40)).selfMask();
+var afectadoLimpio = afectado.updateMask(tam.gte(10)).selfMask();
 
 // ---------- 4. Superficies (ha) ----------
 function ha(mascara) {                           // superficie en ha de una máscara 0/1
