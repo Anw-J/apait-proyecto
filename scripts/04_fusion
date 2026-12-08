@@ -1,0 +1,74 @@
+// 04_fusion: combinación del cambio óptico (02) y radar (03)
+// Área afectada = unión (OR) de los dos sensores; intersección (AND) = confianza alta
+// Clases: 3 = óptico + radar, 2 = solo radar, 1 = solo óptico
+
+// ---------- 0. Zona y parámetros ----------
+var aoi = ee.FeatureCollection('projects/apait-592700/assets/aoi').geometry(); // mismo AOI que el 01, 02 y 03
+var ESCALA = 10;                          // igual que el 02 y el 03
+var VER_RESUMEN = false;                  // true solo para sacar las cifras finales (gasta cuota)
+
+Map.setOptions('SATELLITE');
+Map.centerObject(aoi, 13);
+
+// ---------- 1. Máscaras de cambio (exportadas desde 02 y 03) ----------
+var optico = ee.Image('projects/apait-592700/assets/cambio_optico').unmask(0).gt(0); // 1 = cambio óptico
+var radar  = ee.Image('projects/apait-592700/assets/cambio_radar').unmask(0).gt(0);  // 1 = cambio radar (unión ASC + DESC)
+
+// ---------- 2. Clases de coincidencia ----------
+var ambos      = optico.and(radar);              // los dos sensores ven cambio: confianza alta
+var soloOptico = optico.and(radar.not());        // vegetación arrasada sin cambio de rugosidad, o sombra/layover en S1
+var soloRadar  = radar.and(optico.not());        // barro/agua justo tras el evento (óptico nublado)
+
+var clases = ee.Image(0)
+  .where(soloOptico, 1)
+  .where(soloRadar, 2)
+  .where(ambos, 3)
+  .rename('clase').clip(aoi);                    // 0 = sin cambio
+
+// ---------- 3. Área afectada final: unión de los dos sensores ----------
+// Óptico y radar se complementan: cada uno ve cambios que el otro no
+var afectado = optico.or(radar).rename('afectado');
+
+// Quitar manchas pequeñas (como en el 02 y 03): mínimo 10 píxeles conectados
+var tam = afectado.selfMask().connectedPixelCount({maxSize: 50, eightConnected: true});
+var afectadoLimpio = afectado.updateMask(tam.gte(40)).selfMask();
+
+// ---------- 4. Superficies (ha) ----------
+function ha(mascara) {                           // superficie en ha de una máscara 0/1
+  return mascara.selfMask().multiply(ee.Image.pixelArea()).divide(1e4).rename('ha').reduceRegion({
+    reducer: ee.Reducer.sum(), geometry: aoi, scale: ESCALA, maxPixels: 1e10, tileScale: 16
+  }).get('ha');
+}
+
+if (VER_RESUMEN) {
+  var haOptico = ee.Number(ha(optico));
+  var haAmbos  = ee.Number(ha(ambos));
+  print('RESUMEN FUSIÓN', ee.Dictionary({
+    ha_optico: haOptico,
+    ha_radar: ha(radar),
+    ha_ambos_confianza_alta: haAmbos,                                     // AND: mínimo confirmado
+    ha_solo_optico: ha(soloOptico),
+    ha_solo_radar: ha(soloRadar),
+    ha_afectado_final: ha(afectadoLimpio),                                // OR: cifra final para Resultados
+    pct_optico_confirmado_radar: haAmbos.divide(haOptico).multiply(100)   // acuerdo entre sensores (Validación)
+  }));
+}
+
+// ---------- 5. Visualización ----------
+Map.addLayer(clases.selfMask(), {min: 1, max: 3, palette: ['ff00ff', '00ffff', 'ffff00']},
+  '2. Clases (magenta = solo óptico, cian = solo radar, amarillo = ambos)', false);
+Map.addLayer(afectadoLimpio, {palette: ['ff0000']}, '3. Área afectada final', false);
+Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}),
+  {}, 'Zona de estudio');
+
+// ---------- 6. Exportar ----------
+Export.image.toAsset({
+  image: clases.toByte(), description: 'cambio_clases',
+  assetId: 'projects/apait-592700/assets/cambio_clases',
+  region: aoi, scale: ESCALA, crs: 'EPSG:32645', maxPixels: 1e10    // misma proyección que el 02 y 03
+});
+Export.image.toAsset({
+  image: afectadoLimpio.unmask(0).toByte().clip(aoi), description: 'cambio_final',
+  assetId: 'projects/apait-592700/assets/cambio_final',
+  region: aoi, scale: ESCALA, crs: 'EPSG:32645', maxPixels: 1e10
+});
