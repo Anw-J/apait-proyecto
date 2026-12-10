@@ -13,23 +13,27 @@ var clases = ee.Image('projects/apait-592700/assets/cambio_clases');
 
 //---------- 2. Superficie de una máscara ----------
 function ha(mascara) {
-  return mascara.selfMask().multiply(ee.Image.pixelArea()).divide(1e4).rename('ha').reduceRegion(
-    { reducer:ee.Reducer.sum(), geometry: aoi, scale: ESCALA, crs: 'EPSG:32645', maxPixels: 1e10, 
-    tileScale: 16}).get('ha');
+  return ee.Number(
+    mascara.selfMask().multiply(ee.Image.pixelArea()).divide(1e4).rename('ha')
+      .reduceRegion({
+        reducer: ee.Reducer.sum(), geometry: aoi, scale: ESCALA,
+        crs: 'EPSG:32645', maxPixels: 1e10, tileScale: 16
+      }).get('ha')
+  );
 }
 
-var haFinal = ee.Number(ha(final));
-var haAOI = ee.Number(aoi.area(10)).divide(1e4);
+var haFinal = ha(final);
+var haAOI   = ee.Number(aoi.area(10)).divide(1e4);
 
 //---------- 3.Resultados ----------
-print('SUPERFICIE AFECTADA', ee.Dictionary ({
-  ha_afectado_final: haFinal,
-  km2_afectado_final: haFinal.divide(100),
-  ha_zona_estudio: haAOI,
-  pct_de_la_zona: haFinal.divide(haAOI).multiply(100),
-  ha_solo_optico: ha(clases.eq(1)),
-  ha_solo_radar:  ha(clases.eq(2)),
-  ha_ambos:       ha(clases.eq(3))
+print('SUPERFICIE AFECTADA', ee.Dictionary({
+  ha_afectado_final:  haFinal.format('%.1f'),
+  km2_afectado_final: haFinal.divide(100).format('%.2f'),
+  ha_zona_estudio:    haAOI.format('%.1f'),
+  pct_de_la_zona:     haFinal.divide(haAOI).multiply(100).format('%.1f'),
+  ha_solo_optico:     ha(clases.eq(1)).format('%.1f'),
+  ha_solo_radar:      ha(clases.eq(2)).format('%.1f'),
+  ha_ambos:           ha(clases.eq(3)).format('%.1f')
 }));
 
 //---------- 4. Visualización ----------
