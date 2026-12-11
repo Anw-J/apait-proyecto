@@ -23,14 +23,14 @@ Cartografía del área afectada por el colapso glaciar del 26 de agosto de 2026 
 
 ## Scripts → figuras / números
 
-| Script | Basado en | Qué genera | Diapositiva |
-|--------|-----------|------------|-------------|
-| `scripts/01_aoi_datos` | S2_1 | Zona de estudio (polígono y área en km²); nº de imágenes S1 por órbita y S2 por periodo; compuestos S2 PRE/POST sin nubes (Cloud Score+) y capas de nº de observaciones válidas | Evento, Datos |
-| `scripts/02_optico_cambio` | S2_1, S2_3, S2_4a | dNDVI, dBrillo, umbrales de Otsu y área de cambio óptico | Método |
-| `scripts/03_radar_s1` | S2_4b, S2_4a | Cambio VV POST − PRE por órbita (ASC 85, DESC 19), histogramas, umbral de Otsu vs 3 dB, ha por órbita y de la unión | Método |
-| `scripts/04_fusion` | S2_4a | Unión óptico OR radar, limpieza ≥ 10 píxeles y clases por sensor | Método |
-| `scripts/05_superficie` | S3_1, S3_4 | Superficie afectada final (ha, km², % de la zona), ha por clase y mapa final con leyenda | Resultados |
-| `scripts/06_validacion` | S3_3 | Matriz de confusión con puntos fotointerpretados sobre S2, exactitud global, kappa, exactitud de productor y usuario, aciertos por sensor y mapa de aciertos/fallos | Validación |
+| Script | Qué genera |
+|--------|------------|
+| `scripts/01_aoi_datos` | Zona de estudio (polígono y área en km²); nº de imágenes S1 por órbita y S2 por periodo; compuestos S2 PRE/POST sin nubes (Cloud Score+) y capas de nº de observaciones válidas |
+| `scripts/02_optico_cambio` | dNDVI, dBrillo, umbrales de Otsu y área de cambio óptico |
+| `scripts/03_radar_s1` | Cambio VV POST − PRE por órbita (ASC 85, DESC 19), histogramas, umbral de Otsu vs 3 dB, ha por órbita y de la unión |
+| `scripts/04_fusion` | Unión óptico OR radar, limpieza ≥ 10 píxeles y clases por sensor |
+| `scripts/05_superficie` | Superficie afectada final (ha, km², % de la zona), ha por clase y mapa final con leyenda |
+| `scripts/06_validacion` | Matriz de confusión con puntos fotointerpretados sobre S2, exactitud global, kappa, exactitud de productor y usuario, aciertos por sensor y mapa de aciertos/fallos |
 
 ## Orden de ejecución
 
@@ -41,7 +41,7 @@ Cada script lee los assets que exporta el anterior. Para reproducir todo desde c
 3. `03_radar_s1` → tarea `cambio_radar`
 4. `04_fusion` → tareas `cambio_clases`, `cambio_final`
 5. `05_superficie` → tarea `superficie_afectada` (CSV en Drive)
-6. `06_validacion` → tareas `puntos_validacion`, `matriz_confusion` (CSV en Drive); después poner `USAR_ASSET = true`
+6. `06_validacion` → tareas `puntos_validacion`, `matriz_confusion` (CSV en Drive). Después poner `USAR_ASSET = true`: el script deja de leer los puntos dibujados en los imports y usa los del asset `puntos_validacion`, así la validación siempre se hace con los mismos puntos y no se vuelve a crear la tarea de exportarlos.
 
 Los assets ya están exportados y son públicos, así que cualquier script puede ejecutarse directamente sin repetir los anteriores.
 
