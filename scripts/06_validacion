@@ -196,33 +196,47 @@ var geometry = /* color: #d63000 */ee.Geometry.MultiPoint(
          [85.25784681760214, 28.097274756502557],
          [85.28042028867148, 28.110978383083186]]);
 /***** End of imports. If edited, may not auto-convert in the playground. *****/
-// 06_validacion: matriz de confusión de cambio_final con puntos fotointerpretados
+/**
+ * 06_validacion
+ * Validación de cambio_final con puntos fotointerpretados: matriz de confusión, exactitud global, kappa,
+ * exactitud de productor y de usuario, y aciertos por sensor.
+ *
+ * Puntos (imports): geometry  = afectado (clase 1)
+ *                   geometry2 = no afectado (clase 0)
+ */
 
-//----------- 0. Zona y parámetros ------------
-var aoi = ee.FeatureCollection('projects/apait-592700/assets/aoi').geometry();
-var ESCALA = 10;
-var CAMPO = 'clase';
-var USAR_ASSET = false;
+// =====================================================================
+// 0. ZONA Y PARÁMETROS
+// =====================================================================
+var aoi        = ee.FeatureCollection('projects/apait-592700/assets/aoi').geometry();
+var ESCALA     = 10;
+var CAMPO      = 'clase';  // propiedad con la clase real de cada punto
+var USAR_ASSET = false;    // false = puntos de los imports (y se crea la tarea de exportarlos)
+                           // true  = puntos del asset puntos_validacion (ya exportado)
 
 Map.setOptions('SATELLITE');
 Map.centerObject(aoi, 13);
 
-//---------- Imágenes de referencia para poner los puntos ----------
-var s2Pre  = ee.Image('projects/apait-592700/assets/s2_pre');
-var s2Post = ee.Image('projects/apait-592700/assets/s2_post');
-var visRGB  = {bands: ['B4', 'B3', 'B2'], min: 0, max: 2500, gamma: 1.2}; // color real
-var visSWIR = {bands: ['B12', 'B8', 'B4'], min: 0, max: 4000};            // falso color: depósitos rosa/marrón, vegetación verde
+// =====================================================================
+// 1. IMÁGENES DE REFERENCIA PARA FOTOINTERPRETAR  (exportadas desde el 01)
+// =====================================================================
+var s2Pre   = ee.Image('projects/apait-592700/assets/s2_pre');
+var s2Post  = ee.Image('projects/apait-592700/assets/s2_post');
+var visRGB  = {bands: ['B4', 'B3', 'B2'], min: 0, max: 2500, gamma: 1.2};  // color real
+var visSWIR = {bands: ['B12', 'B8', 'B4'], min: 0, max: 4000};             // falso color: depósitos rosa/marrón, vegetación verde
 
-Map.addLayer(s2Pre,  visRGB,  'S2 PRE', false);
-Map.addLayer(s2Post, visRGB,  'S2 POST', false);
-Map.addLayer(s2Pre,  visSWIR, 'S2 PRE falso color', false);
+Map.addLayer(s2Pre,  visRGB,  'S2 PRE',              false);
+Map.addLayer(s2Post, visRGB,  'S2 POST');
+Map.addLayer(s2Pre,  visSWIR, 'S2 PRE falso color',  false);
 Map.addLayer(s2Post, visSWIR, 'S2 POST falso color', false);
 
-//---------- 1. Puntos de validación ----------
-
+// =====================================================================
+// 2. PUNTOS DE VALIDACIÓN
+// =====================================================================
+// Convierte un MultiPoint de los imports (o una colección) en puntos con su clase
 function aPuntos(entrada, clase) {
   if (entrada instanceof ee.Geometry) {
-    var coords = ee.List(entrada.coordinates()).flatten();
+    var coords = ee.List(entrada.coordinates()).flatten();  // [x1, y1, x2, y2, ...]
     return ee.FeatureCollection(
       ee.List.sequence(0, coords.size().divide(2).subtract(1)).map(function (i) {
         i = ee.Number(i);
@@ -241,6 +255,7 @@ if (USAR_ASSET) {
     .filterBounds(aoi);
 } else {
   puntos = aPuntos(geometry, 1).merge(aPuntos(geometry2, 0)).filterBounds(aoi);
+  // Guardar los puntos como asset (para que el resultado sea reproducible)
   Export.table.toAsset({
     collection: puntos,
     description: 'puntos_validacion',
@@ -248,36 +263,50 @@ if (USAR_ASSET) {
   });
 }
 
-//---------- 2. Mapa y clases por sensor ----------
-var mapa = ee.Image('projects/apait-592700/assets/cambio_final').unmask(0).gt(0).rename('mapa');
-
-var sensor = ee.Image('projects/apait-592700/assets/cambio_clases').unmask(0).multiply(mapa).rename('sensor');
-
 print('Puntos cargados', puntos.size());
 print('Puntos por clase (real)', puntos.aggregate_histogram(CAMPO));
 
-//---------- 3. Valor del mapa en cada punto ----------
+// =====================================================================
+// 3. MAPA Y CLASES POR SENSOR  (exportados desde el 04)
+// =====================================================================
+// mapa:   0 = no afectado, 1 = afectado
+// sensor: 0 = no detectado, 1 = solo óptico, 2 = solo radar, 3 = ambos
+var mapa   = ee.Image('projects/apait-592700/assets/cambio_final').unmask(0).gt(0).rename('mapa');
+var sensor = ee.Image('projects/apait-592700/assets/cambio_clases').unmask(0).multiply(mapa).rename('sensor');
+
+// =====================================================================
+// 4. VALOR DEL MAPA EN CADA PUNTO
+// =====================================================================
 var muestra = mapa.addBands(sensor).sampleRegions({
   collection: puntos, properties: [CAMPO], scale: ESCALA,
   tileScale: 4, geometries: true
 });
-
 print('Nº puntos muestreados', muestra.size());
 
-//---------- 4. Matriz de confusión ----------
+// =====================================================================
+// 5. MATRIZ DE CONFUSIÓN 
+// =====================================================================
+// Filas = clase real, columnas = clase del mapa; orden [0 no afectado, 1 afectado]
 var matriz = muestra.errorMatrix(CAMPO, 'mapa', [0, 1]);
 
 print('Matriz de confusión [filas = real, columnas = mapa; orden 0, 1]', matriz);
 print('Exactitud global', matriz.accuracy());
 print('Kappa', matriz.kappa());
 print('Exactitud del productor [no afectado, afectado] (1 − omisión)', matriz.producersAccuracy());
-print('Exactitud del usuario [no afectado, afectado] (1 − comisión)', matriz.consumersAccuracy());
+print('Exactitud del usuario [no afectado, afectado] (1 − comisión)',  matriz.consumersAccuracy());
 
-//---------- 5. Aciertos por sensor ----------
+// =====================================================================
+// 6. ACIERTOS POR SENSOR
+// =====================================================================
+// De los puntos realmente afectados, ¿qué sensor los detectó?
 var afectadosReal = muestra.filter(ee.Filter.eq(CAMPO, 1));
-print('Afectados reales por clase del mapa (0 = no detectado, 1 = solo óptico, 2 = solo radar, 3 = ambos)', afectadosReal.aggregate_histogram('sensor'));
+print('Afectados reales por clase del mapa (0 = no detectado, 1 = solo óptico, 2 = solo radar, 3 = ambos)',
+  afectadosReal.aggregate_histogram('sensor'));
 
-//---------- 6. Exportar cifras para README y diapositivas ----------
+// =====================================================================
+// 7. EXPORTAR CIFRAS  (para el README y las diapositivas)
+// =====================================================================
+// TN = no afectado bien, FP = falsa alarma, FN = afectado no detectado, TP = afectado bien
 var m = matriz.array();
 Export.table.toDrive({
   collection: ee.FeatureCollection([ee.Feature(null, {
@@ -290,11 +319,14 @@ Export.table.toDrive({
   fileFormat: 'CSV'
 });
 
-//---------- 7. Visualización ----------
+// =====================================================================
+// 8. VISUALIZACIÓN DE ACIERTOS
+// =====================================================================
 var ok = muestra.map(function (f) {
   return f.set('acierto', ee.Number(f.get(CAMPO)).eq(ee.Number(f.get('mapa'))));
 });
 Map.addLayer(mapa.selfMask(), {palette: ['ff0000']}, 'Área afectada final', false);
 Map.addLayer(ok.filter(ee.Filter.eq('acierto', 1)), {color: '00ff00'}, 'Puntos acertados', false);
-Map.addLayer(ok.filter(ee.Filter.eq('acierto', 0)), {color: 'ff00ff'}, 'Puntos fallados', false);
-Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}), {}, 'Zona de estudio', false);
+Map.addLayer(ok.filter(ee.Filter.eq('acierto', 0)), {color: 'ff00ff'}, 'Puntos fallados',  false);
+Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}),
+  {}, 'Zona de estudio', false);
