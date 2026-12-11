@@ -1,0 +1,95 @@
+/**
+ * 05_superficie
+ * Superficie afectada final (a partir de cambio_final y cambio_clases del 04)
+ * y mapa final con leyenda.
+ */
+
+// =====================================================================
+// 0. ZONA Y PARÁMETROS
+// =====================================================================
+var aoi    = ee.FeatureCollection('projects/apait-592700/assets/aoi').geometry();
+var ESCALA = 10;
+
+Map.setOptions('SATELLITE');
+Map.centerObject(aoi, 13);
+
+// =====================================================================
+// 1. MÁSCARAS  (exportadas desde el 04)
+// =====================================================================
+var final  = ee.Image('projects/apait-592700/assets/cambio_final').gt(0).selfMask(); // 1 = afectado
+var clases = ee.Image('projects/apait-592700/assets/cambio_clases');                // 0 sin cambio, 1 solo óptico, 2 solo radar, 3 ambos
+
+// =====================================================================
+// 2. SUPERFICIE DE UNA MÁSCARA (ha)
+// =====================================================================
+function ha(mascara) {
+  return ee.Number(
+    mascara.selfMask().multiply(ee.Image.pixelArea()).divide(1e4).rename('ha')
+      .reduceRegion({
+        reducer: ee.Reducer.sum(), geometry: aoi, scale: ESCALA,
+        crs: 'EPSG:32645', maxPixels: 1e10,
+        tileScale: 16   // divide el cálculo en trozos para no agotar memoria
+      }).get('ha')
+  );
+}
+
+var haFinal  = ha(final);
+var haOptico = ha(clases.eq(1));
+var haRadar  = ha(clases.eq(2));
+var haAmbos  = ha(clases.eq(3));
+var haAOI    = ee.Number(aoi.area(10)).divide(1e4);
+
+// =====================================================================
+// 3. RESULTADOS
+// =====================================================================
+print('SUPERFICIE AFECTADA', ee.Dictionary({
+  ha_afectado_final:  haFinal.format('%.1f'),
+  km2_afectado_final: haFinal.divide(100).format('%.2f'),
+  ha_zona_estudio:    haAOI.format('%.1f'),
+  pct_de_la_zona:     haFinal.divide(haAOI).multiply(100).format('%.1f'),
+  ha_solo_optico:     haOptico.format('%.1f'),
+  ha_solo_radar:      haRadar.format('%.1f'),
+  ha_ambos:           haAmbos.format('%.1f')
+}));
+
+// Comprobación: solo óptico + solo radar + ambos = área final
+print('Comprobación: suma de clases (ha) =', haOptico.add(haRadar).add(haAmbos).format('%.1f'));
+
+// =====================================================================
+// 4. MAPA FINAL CON LEYENDA
+// =====================================================================
+Map.addLayer(clases.selfMask(), {min: 1, max: 3, palette: ['ff00ff', '00ffff', 'ffff00']}, 'Clases por sensor');
+Map.addLayer(final, {palette: ['ff0000']}, 'Área afectada final', false);
+Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}),
+  {}, 'Zona de estudio');
+
+// Leyenda: un cuadrado de color + texto por clase
+var leyenda = ui.Panel({style: {position: 'bottom-left', padding: '8px'}});
+leyenda.add(ui.Label('Área afectada, evento 26 ago 2026', {fontWeight: 'bold'}));
+
+function fila(color, texto) {
+  return ui.Panel([
+    ui.Label('', {backgroundColor: color, padding: '8px', margin: '0 6px 0 0'}),
+    ui.Label(texto)
+  ], ui.Panel.Layout.Flow('horizontal'));
+}
+leyenda.add(fila('#ff00ff', 'Solo óptico (Sentinel-2)'));
+leyenda.add(fila('#00ffff', 'Solo radar (Sentinel-1)'));
+leyenda.add(fila('#ffff00', 'Óptico + radar'));
+Map.add(leyenda);
+
+// =====================================================================
+// 5. EXPORTAR LAS CIFRAS COMO TABLA
+// =====================================================================
+Export.table.toDrive({
+  collection: ee.FeatureCollection([ee.Feature(null, {
+    ha_afectado_final:  haFinal,
+    km2_afectado_final: haFinal.divide(100),
+    pct_de_la_zona:     haFinal.divide(haAOI).multiply(100),
+    ha_solo_optico:     haOptico,
+    ha_solo_radar:      haRadar,
+    ha_ambos:           haAmbos
+  })]),
+  description: 'superficie_afectada',
+  fileFormat: 'CSV'
+});

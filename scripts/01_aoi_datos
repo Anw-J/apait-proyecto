@@ -1,111 +1,325 @@
 /**** Start of imports. If edited, may not auto-convert in the playground. ****/
-var geometry = 
-    /* color: #0000ff */
-    /* shown: false */
-    ee.Geometry.Polygon(
-        [[[85.16593957687247, 28.08473396188436],
-          [85.09796167159904, 27.86521275763041],
-          [85.16868615890372, 27.86521275763041],
-          [85.24215722823966, 28.06352905778314],
-          [85.3430941178881, 28.125314526390017],
-          [85.57655359054435, 28.18343304273942],
-          [85.57998681808341, 28.247568893947562],
-          [85.32798791671622, 28.19251121010577]]]);
+var geometry = /* color: #d63000 */ee.Geometry.Polygon(
+        [[[85.5095954364136, 28.307069505797994],
+          [85.5057759707764, 28.313152471828356],
+          [85.49981073792728, 28.31999067039175],
+          [85.49356224924233, 28.32632223625344],
+          [85.48939946085122, 28.339883183941822],
+          [85.48034432321694, 28.341280731981495],
+          [85.47489407449868, 28.33882556779853],
+          [85.45785668283608, 28.341582902113128],
+          [85.44785740762856, 28.337805713688752],
+          [85.4444241800895, 28.34048753129635],
+          [85.43395283609536, 28.33761685074223],
+          [85.4282880106559, 28.332895167968978],
+          [85.4227948465934, 28.333499555073573],
+          [85.41155102640298, 28.32998650695038],
+          [85.4088902750602, 28.322166724878038],
+          [85.41086438089516, 28.316802097275506],
+          [85.40846112161782, 28.3109838149268],
+          [85.405070809423, 28.3109838149268],
+          [85.4010367670646, 28.304787372067132],
+          [85.39369824319985, 28.29877950056201],
+          [85.3938699045768, 28.294433973300006],
+          [85.3790641108146, 28.282794643777933],
+          [85.3693223276725, 28.287254017798055],
+          [85.35926115657601, 28.287392460161392],
+          [85.35818827297005, 28.285087216857022],
+          [85.36793005611214, 28.28482267754774],
+          [85.37432444240365, 28.28051437343253],
+          [85.37419569637093, 28.267966389612067],
+          [85.37149202968392, 28.266870260594793],
+          [85.3701187386683, 28.26237223380516],
+          [85.36308062221322, 28.25874343518577],
+          [85.36286604549203, 28.249481878773093],
+          [85.3544176916406, 28.242520473557637],
+          [85.35566223662352, 28.235639490368133],
+          [85.3586663107202, 28.225468433297568],
+          [85.3529585699365, 28.2169602991349],
+          [85.3489245275781, 28.197823974187735],
+          [85.34150017302488, 28.1852284357457],
+          [85.32858265440916, 28.182202259474035],
+          [85.32935513060545, 28.178722050889448],
+          [85.33819569151854, 28.18155918598325],
+          [85.34128559630369, 28.17811678566182],
+          [85.3405131201074, 28.167561922677443],
+          [85.33673656981443, 28.165187548253],
+          [85.33360374968504, 28.160344717937413],
+          [85.32180203001951, 28.151680045140704],
+          [85.30643833678221, 28.142976829516158],
+          [85.29790810279488, 28.13238940358739],
+          [85.29627731971382, 28.12746939576662],
+          [85.28121403388619, 28.11762870258447],
+          [85.27966995386659, 28.114373505272784],
+          [85.27490635065614, 28.11516838815353],
+          [85.27533550409852, 28.11191311615794],
+          [85.26195958860218, 28.098978814973943],
+          [85.25071576841175, 28.09492802471706],
+          [85.23183301694691, 28.091975015842856],
+          [85.2089591384679, 28.077170888152327],
+          [85.20298551438867, 28.06860593343269],
+          [85.20603250382959, 28.056411794538175],
+          [85.19946885021425, 28.047591448430452],
+          [85.19144368084169, 28.04172062418194],
+          [85.19161534221864, 28.030697759636805],
+          [85.18367600353456, 28.02630345074396],
+          [85.1826031199286, 28.020772427657263],
+          [85.18440556438661, 28.017476408919546],
+          [85.1800281992743, 28.013839305637084],
+          [85.18277478130555, 27.998077105426752],
+          [85.1783111893777, 27.98515422871024],
+          [85.1731613480691, 27.98378992019519],
+          [85.17273219462672, 27.98113704866857],
+          [85.17710955973902, 27.981402338758016],
+          [85.17968448039332, 27.97181358252626],
+          [85.16826899882594, 27.966052338878562],
+          [85.16676936899674, 27.960021078973018],
+          [85.15994582926285, 27.957746692079013],
+          [85.16101871286881, 27.952287968024795],
+          [85.15745673929703, 27.944137276117782],
+          [85.15307937418473, 27.942279590494095],
+          [85.14780078684342, 27.93655468489892],
+          [85.1456550196315, 27.930715727003097],
+          [85.14758621012223, 27.927303202946682],
+          [85.14548335825455, 27.92256340746432],
+          [85.14007602488053, 27.92006071161807],
+          [85.1372436121608, 27.92332178870715],
+          [85.13402496134293, 27.922525488262547],
+          [85.13599906717789, 27.918733500920236],
+          [85.13193222103337, 27.91495481773467],
+          [85.13630958614567, 27.904715429931468],
+          [85.13394924221257, 27.889847630874804],
+          [85.1255807500861, 27.883702688942318],
+          [85.12364955959538, 27.87805055176168],
+          [85.11422212336745, 27.87363306821848],
+          [85.10581071589675, 27.860885707000705],
+          [85.10349328730788, 27.859823359215167],
+          [85.10465200160232, 27.857281270464433],
+          [85.11087472651687, 27.857281270464433],
+          [85.11598165248122, 27.86767689857605],
+          [85.12814113942648, 27.87429914191391],
+          [85.12977192250753, 27.88093775776742],
+          [85.13329098073507, 27.884351744621206],
+          [85.13934060982143, 27.888900178732996],
+          [85.14028474739467, 27.89421038791185],
+          [85.13951227119838, 27.89997546292042],
+          [85.14225270463005, 27.90143108200269],
+          [85.14259602738396, 27.90711992314381],
+          [85.13787533951775, 27.913718604100705],
+          [85.1495912284948, 27.9195584801489],
+          [85.1530530694712, 27.922174945674797],
+          [85.151937270521, 27.92964479586586],
+          [85.15584256684669, 27.92964479586586],
+          [85.15751626527198, 27.932147269824146],
+          [85.15867497956641, 27.936772902457918],
+          [85.16150739228614, 27.939502691094972],
+          [85.1651551965464, 27.947994925735273],
+          [85.1653178474459, 27.95338264225654],
+          [85.17896492691368, 27.96551264230539],
+          [85.18707592697471, 27.9693787933055],
+          [85.18733341904014, 27.97203195403385],
+          [85.19372780533165, 27.974609247693223],
+          [85.19038040848106, 27.97820977543784],
+          [85.18475849838585, 27.975859970954012],
+          [85.18265564651817, 27.982075471425226],
+          [85.18840347630369, 27.99947641565883],
+          [85.18600021702635, 28.011373904517868],
+          [85.18956219059812, 28.018183645855395],
+          [85.18698726994383, 28.023108661715252],
+          [85.19179378849852, 28.02492707215839],
+          [85.19642864567625, 28.028488036962614],
+          [85.19586610934725, 28.03936884530854],
+          [85.20852613589754, 28.05129979996475],
+          [85.21148729464998, 28.056299044557928],
+          [85.20775365970125, 28.067281417001098],
+          [85.2101569189786, 28.071143915693828],
+          [85.22998380801668, 28.083298520102872],
+          [85.23273039004793, 28.087917666326554],
+          [85.24363088748446, 28.090984366752974],
+          [85.25157022616854, 28.09068148665917],
+          [85.26525068774268, 28.096417836418976],
+          [85.27851152911231, 28.108304603134176],
+          [85.29134321703955, 28.120341451283263],
+          [85.30018377795264, 28.126094436024],
+          [85.30790853991553, 28.138356346620252],
+          [85.31301546587989, 28.14005927878306],
+          [85.31430292620703, 28.143124488457648],
+          [85.32855082049414, 28.151449306633012],
+          [85.34224081530616, 28.162119263437695],
+          [85.35121012225196, 28.154362840102124],
+          [85.35318422808692, 28.156179028640725],
+          [85.34545946612403, 28.164502831848267],
+          [85.34580278887793, 28.18077021419442],
+          [85.35261533528225, 28.19610769037036],
+          [85.35686395436184, 28.204882224030275],
+          [85.35634897023098, 28.210479394895085],
+          [85.35742185383694, 28.21617081352703],
+          [85.36368749409573, 28.222183343068703],
+          [85.36040066493281, 28.242449501134594],
+          [85.36757471827151, 28.248456394763274],
+          [85.36886217859866, 28.256546203039566],
+          [85.3727245595801, 28.259494672105383],
+          [85.37941935328128, 28.265164575689976],
+          [85.38130762842776, 28.270682992147748],
+          [85.380449321543, 28.277334949843382],
+          [85.40208186212581, 28.2963115126608],
+          [85.41358317438167, 28.306211324326377],
+          [85.41744555536312, 28.31376781249023],
+          [85.41718806329769, 28.319208151537318],
+          [85.4167589098553, 28.32472376666934],
+          [85.42259539667171, 28.327670347882677],
+          [85.43014849725765, 28.327821452409683],
+          [85.43444003168148, 28.330012443910594],
+          [85.43770159784358, 28.3324300372855],
+          [85.44233645502132, 28.333109975512627],
+          [85.44688548151058, 28.331976742717067],
+          [85.45409525934261, 28.332807781282135],
+          [85.46130503717464, 28.33205229194608],
+          [85.467313185368, 28.33137234695139],
+          [85.47366465631526, 28.327217033012666],
+          [85.48104609552425, 28.320114847650608],
+          [85.48842753473323, 28.31165204991788],
+          [85.49426402154964, 28.30182831522958],
+          [85.49786891046566, 28.290643266967614],
+          [85.50387705865901, 28.28399214051149],
+          [85.51555003229183, 28.284445639605135],
+          [85.52001322809261, 28.2947244342939],
+          [85.51143015924495, 28.304246549474296]]]);
 /***** End of imports. If edited, may not auto-convert in the playground. *****/
 /**
  * 01_aoi_datos
  * Zona de estudio y datos PRE / POST del evento del 26 ago 2026
- * (colapso en el Langtang Lirung y flujo por el Langtang Khola y el Trishuli).
- *
- * La zona de estudio es el polígono dibujado a mano en los imports (geometry).
+ * (colapso en la ladera norte del Langtang Lirung; flujo por el Lhende Khola y el Trishuli).
  */
 
-// ---------- 1. Zona de estudio ----------
-var aoi = geometry;  // polígono dibujado a mano (import 'geometry')
+// =====================================================================
+// 1. ZONA DE ESTUDIO
+// =====================================================================
+// aoi:  polígono dibujado a mano (import 'geometry')
+// caja: rectángulo que contiene la AOI; solo para elegir escenas (más ligero que el polígono)
+var aoi  = geometry;
+var caja = aoi.bounds();
 
-// ---------- 2. Fechas ----------
-// Evento: colapso glaciar del Langtang Lirung, 26 ago 2026
+// =====================================================================
+// 2. FECHAS  (evento: colapso glaciar del Langtang Lirung, 26 ago 2026)
+// =====================================================================
+// PRE Sentinel-1: desde junio
+var PRE_S1_INI = '2026-06-01';
+var PRE_S1_FIN = '2026-08-25';
 
-// PRE (común a S1 y S2): estado antes del evento.
-// Ventana larga para tener píxeles sin nubes (muchas nubes por el monzón).
-var PRE_INI = '2026-06-01';
-var PRE_FIN = '2026-08-25';
+// PRE Sentinel-2: 6 semanas antes del evento
+// (las escenas muy nubladas del monzón se descartan en coleccionS2)
+var PRE_S2_INI = '2026-07-15';
+var PRE_S2_FIN = '2026-08-25';
 
-// POST Sentinel-1 (radar): atraviesa nubes -> semanas siguientes del evento
+// POST Sentinel-1: el radar atraviesa nubes -> semanas siguientes al evento
 var POST_S1_INI = '2026-08-26';
 var POST_S1_FIN = '2026-09-10';
 
-// POST Sentinel-2 (óptico): las nubes del monzón tapan casi todo -> septiembre y octubre
+// POST Sentinel-2: las nubes del monzón tapan casi todo -> finales de septiembre y octubre
 var POST_S2_INI = '2026-09-28';
 var POST_S2_FIN = '2026-10-15';
 
-// ---------- 3. Sentinel-1 ----------
-
-// Función que devuelva una sola imagen dada fecha inicio y fecha fin
-function compuestoS1(ini, fin) {
-  var col = ee.ImageCollection('COPERNICUS/S1_GRD') // cargar colección de imagen de Sentinel-1 GRD
-    .filterBounds(aoi).filterDate(ini, fin) // filtrar por zona y fecha
-    .filter(ee.Filter.eq('instrumentMode', 'IW')) // filtrar las imagenes tomadas en modo IW (para tierra)
-    .filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV')) // filtrar las que envian y reciban ondas en vertical
-    .select('VV'); // nos quedamos solo con la banda VV
-  print('Nº imágenes S1 ' + ini + ' a ' + fin + ':', col.size()); // imprimir cuantas imagenes cumplen
-  return col.median().clip(aoi); // hacer la mediana píxel a píxel de todas las imagenes y devuelve una sola imagen
+// =====================================================================
+// 3. SENTINEL-1: nº de imágenes por órbita
+//    (el análisis por órbita, PRE/POST y cambio en dB está en el 03)
+// =====================================================================
+function contarS1(ini, fin, sentido, orbita) {
+  var n = ee.ImageCollection('COPERNICUS/S1_GRD')
+    .filterBounds(caja).filterDate(ini, fin)
+    .filter(ee.Filter.eq('instrumentMode', 'IW'))                            // modo IW (para tierra)
+    .filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV')) // con banda VV
+    .filter(ee.Filter.eq('orbitProperties_pass', sentido))                   // ascendente / descendente
+    .filter(ee.Filter.eq('relativeOrbitNumber_start', orbita))               // nº de órbita relativa
+    .size();
+  print('Nº imágenes S1 ' + sentido + ' ' + orbita + ' ' + ini + ' a ' + fin + ':', n);
 }
 
-var s1Pre  = compuestoS1(PRE_INI, PRE_FIN); // una imagen para PRE
-var s1Post = compuestoS1(POST_S1_INI, POST_S1_FIN); // una imagen para POST
+contarS1(PRE_S1_INI,  PRE_S1_FIN,  'ASCENDING',  85);
+contarS1(POST_S1_INI, POST_S1_FIN, 'ASCENDING',  85);
+contarS1(PRE_S1_INI,  PRE_S1_FIN,  'DESCENDING', 19);
+contarS1(POST_S1_INI, POST_S1_FIN, 'DESCENDING', 19);
 
-// ---------- 4. Sentinel-2 ----------
-var s2 = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED'); // cargar colección de imagen de Sentinel-2 SR
-var csPlus = ee.ImageCollection('GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED'); // cargar Cloud Score+ (nota de claridad) para cada píxel de cada imagen
-var UMBRAL_CS = 0.60;  // nota minima 0.6/1 para cada píxel para tener menos nubes
+// =====================================================================
+// 4. SENTINEL-2: compuestos sin nubes (Cloud Score+)
+// =====================================================================
+var s2        = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED');              // Sentinel-2 SR
+var csPlus    = ee.ImageCollection('GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED'); // nota de claridad por píxel
+var UMBRAL_CS = 0.60;                                                           // nota mínima (0–1) para aceptar un píxel
 
-// Función que devuelva una sola imagen dada fecha inicio y fecha fin
-function compuestoS2(ini, fin) {
-  var col = s2.filterBounds(aoi).filterDate(ini, fin) // filtrar por zona y fecha
-    .linkCollection(csPlus, ['cs_cdf']) // añadir banda 'cs_cdf' de csPlus a cada imagen de S2
-    .map(function (img) { // aplica esta función a cada imagen
-      return img.updateMask(img.select('cs_cdf').gte(UMBRAL_CS)); // solo queremos los píxeles que tengan 'cs_cdf' >= UMBRAL_CS
+// Colección S2 sin nubes entre dos fechas
+// (la usan el compuesto y el conteo de observaciones válidas)
+function coleccionS2(ini, fin, bandas) {
+  var cs = csPlus.filterBounds(caja).filterDate(ini, fin);         // Cloud Score+ de la zona y fechas
+  return s2.filterBounds(caja).filterDate(ini, fin)                // S2 de la zona y fechas
+    .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 60))           // descartar escenas casi todo nubes
+    .select(bandas)                                                // solo las bandas necesarias (menos memoria)
+    .linkCollection(cs, ['cs_cdf'])                                // añadir la banda 'cs_cdf' a cada imagen
+    .map(function (img) {
+      // enmascarar nubes y quitar la banda cs_cdf
+      return img.updateMask(img.select('cs_cdf').gte(UMBRAL_CS)).select(bandas);
     });
-  print('Nº imágenes S2 ' + ini + ' a ' + fin + ':', col.size()); // imprimir cuantas imagenes cumplen
-  return col.median().clip(aoi); // hacer la mediana píxel a píxel de todas las imagenes y devuelve una sola imagen
 }
 
-var s2Pre  = compuestoS2(PRE_INI, PRE_FIN); // una imagen para PRE
-var s2Post = compuestoS2(POST_S2_INI, POST_S2_FIN); // una imagen para POST
+// Compuesto (mediana) entre dos fechas
+function compuestoS2(ini, fin) {
+  var col = coleccionS2(ini, fin, ['B2', 'B3', 'B4', 'B8', 'B11', 'B12']);
+  print('Nº imágenes S2 ' + ini + ' a ' + fin + ':', col.size());
+  return col.median();
+}
 
-// ---------- 5. Visualización ----------
-var visRGB  = {bands: ['B4', 'B3', 'B2'], min: 0, max: 2500, gamma: 1.2}; // color real
-var visSWIR = {bands: ['B12', 'B8', 'B4'], min: 0, max: 4000}; // falso color: suelo desnudo/depósitos en marrón-rosa, vegetación en verde
+var s2Pre  = compuestoS2(PRE_S2_INI,  PRE_S2_FIN);   // una imagen PRE
+var s2Post = compuestoS2(POST_S2_INI, POST_S2_FIN);  // una imagen POST
 
-Map.setOptions('SATELLITE'); // poner mapa satélite
-Map.centerObject(aoi, 11);   // zoom 11 centrando en aoi
+// =====================================================================
+// 5. VISUALIZACIÓN
+// =====================================================================
+// Color real
+var visRGB  = {bands: ['B4', 'B3', 'B2'], min: 0, max: 2500, gamma: 1.2};
+// Falso color: depósitos / suelo desnudo en marrón-rosa, vegetación en verde
+var visSWIR = {bands: ['B12', 'B8', 'B4'], min: 0, max: 4000};
 
-// --- Sentinel-2 ---
-Map.addLayer(s2Pre,  visRGB,  'S2 PRE');
-Map.addLayer(s2Post, visRGB,  'S2 POST');
-Map.addLayer(s2Pre,  visSWIR, 'S2 PRE falso color', false);
-Map.addLayer(s2Post, visSWIR, 'S2 POST falso color', false);
+Map.setOptions('SATELLITE');
+Map.centerObject(aoi, 11);
 
-// Nº de fechas sin nubes que entran en cada píxel del POST (rojo = pocas, verde = muchas)
-var nValidas = s2.filterBounds(aoi).filterDate(POST_S2_INI, POST_S2_FIN)
-  .linkCollection(csPlus, ['cs_cdf'])
-  .map(function (img) { return img.updateMask(img.select('cs_cdf').gte(UMBRAL_CS)); })
-  .select('B4').count().clip(aoi);
-Map.addLayer(nValidas, {min: 0, max: 10, palette: ['red', 'yellow', 'green']}, 'S2 POST nº obs. válidas', false);
+// --- Compuestos S2 ---
+Map.addLayer(s2Pre.clip(aoi),  visRGB,  'S2 PRE');
+Map.addLayer(s2Post.clip(aoi), visRGB,  'S2 POST');
+Map.addLayer(s2Pre.clip(aoi),  visSWIR, 'S2 PRE falso color',  false);
+Map.addLayer(s2Post.clip(aoi), visSWIR, 'S2 POST falso color', false);
 
-// --- Sentinel-1 ---
-// Filtro de mediana de 50 m para quitar el moteado (speckle) del radar
-var s1PreSuave  = s1Pre.focalMedian(50, 'circle', 'meters');
-var s1PostSuave = s1Post.focalMedian(50, 'circle', 'meters');
-Map.addLayer(s1PreSuave,  {min: -20, max: 0}, 'S1 PRE', false);
-Map.addLayer(s1PostSuave, {min: -20, max: 0}, 'S1 POST', false);
-
-// Diferencia POST - PRE en dB: rojo = más oscuro tras el evento (agua/lodo), azul = más brillante (rocas)
-var dS1 = s1PostSuave.subtract(s1PreSuave);
-Map.addLayer(dS1, {min: -5, max: 5, palette: ['red', 'white', 'blue']}, 'S1 dif POST-PRE', false);
+// --- Calidad de cada compuesto ---
+// Nº de fechas sin nubes en cada píxel (rojo = pocas, verde = muchas); con una banda basta
+var visN  = {min: 0, max: 10, palette: ['red', 'yellow', 'green']};
+var nPre  = coleccionS2(PRE_S2_INI,  PRE_S2_FIN,  ['B4']).count();
+var nPost = coleccionS2(POST_S2_INI, POST_S2_FIN, ['B4']).count();
+Map.addLayer(nPre.clip(aoi),  visN, 'S2 PRE nº obs. válidas',  false);
+Map.addLayer(nPost.clip(aoi), visN, 'S2 POST nº obs. válidas', false);
 
 // --- Zona de estudio ---
 Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}),
   {}, 'Zona de estudio');
-print('Área zona de estudio (km²):', aoi.area(10).divide(1e6)); // área en km²
+print('Área zona de estudio (km²):', aoi.area(10).divide(1e6));
+
+// =====================================================================
+// 6. EXPORTAR AOI COMO ASSET 
+// =====================================================================
+Export.table.toAsset({
+  collection: ee.FeatureCollection([ee.Feature(aoi, {nombre: 'AOI'})]),
+  description: 'aoi',
+  assetId: 'projects/apait-592700/assets/aoi'
+});
+
+// =====================================================================
+// 7. EXPORTAR COMPUESTOS S2 COMO ASSETS  (los usa el 02)
+// =====================================================================
+Export.image.toAsset({
+  image: s2Pre.clip(aoi), description: 's2_pre',
+  assetId: 'projects/apait-592700/assets/s2_pre',
+  region: aoi, scale: 10, crs: 'EPSG:32645', maxPixels: 1e10
+});
+Export.image.toAsset({
+  image: s2Post.clip(aoi), description: 's2_post',
+  assetId: 'projects/apait-592700/assets/s2_post',
+  region: aoi, scale: 10, crs: 'EPSG:32645', maxPixels: 1e10
+});
