@@ -190,120 +190,136 @@ var geometry = /* color: #d63000 */ee.Geometry.Polygon(
  * 01_aoi_datos
  * Zona de estudio y datos PRE / POST del evento del 26 ago 2026
  * (colapso en la ladera norte del Langtang Lirung; flujo por el Lhende Khola y el Trishuli).
- *
- * La zona de estudio es el polígono dibujado a mano en los imports (geometry).
  */
 
-// ---------- 1. Zona de estudio ----------
-var aoi = geometry;          // polígono dibujado a mano (import 'geometry')
-var caja = aoi.bounds();     // (NUEVO) rectángulo que contiene la AOI: solo para elegir escenas (más ligero que el polígono)
+// =====================================================================
+// 1. ZONA DE ESTUDIO
+// =====================================================================
+// aoi:  polígono dibujado a mano (import 'geometry')
+// caja: rectángulo que contiene la AOI; solo para elegir escenas (más ligero que el polígono)
+var aoi  = geometry;
+var caja = aoi.bounds();
 
-// ---------- 2. Fechas ----------
-// Evento: colapso glaciar del Langtang Lirung, 26 ago 2026
+// =====================================================================
+// 2. FECHAS  (evento: colapso glaciar del Langtang Lirung, 26 ago 2026)
+// =====================================================================
+// PRE Sentinel-1: desde junio
+var PRE_S1_INI = '2026-06-01';
+var PRE_S1_FIN = '2026-08-25';
 
-// PRE (común a S1 y S2): estado antes del evento (6 semanas antes del 26 ago).
-// Las escenas con muchas nubes del monzón se descartan en compuestoS2.
-var PRE_INI = '2026-07-15';
-var PRE_FIN = '2026-08-25';
+// PRE Sentinel-2: 6 semanas antes del evento
+// (las escenas muy nubladas del monzón se descartan en coleccionS2)
+var PRE_S2_INI = '2026-07-15';
+var PRE_S2_FIN = '2026-08-25';
 
-// POST Sentinel-1 (radar): atraviesa nubes -> semanas siguientes del evento
+// POST Sentinel-1: el radar atraviesa nubes -> semanas siguientes al evento
 var POST_S1_INI = '2026-08-26';
 var POST_S1_FIN = '2026-09-10';
 
-// POST Sentinel-2 (óptico): las nubes del monzón tapan casi todo -> septiembre y octubre
+// POST Sentinel-2: las nubes del monzón tapan casi todo -> finales de septiembre y octubre
 var POST_S2_INI = '2026-09-28';
 var POST_S2_FIN = '2026-10-15';
 
-// ---------- 3. Sentinel-1 ----------
-
-// Función que devuelva una sola imagen dada fecha inicio y fecha fin
-function compuestoS1(ini, fin) {
-  var col = ee.ImageCollection('COPERNICUS/S1_GRD') // cargar colección de imagen de Sentinel-1 GRD
-    .filterBounds(caja).filterDate(ini, fin) // (NUEVO) filtrar por zona (caja) y fecha
-    .filter(ee.Filter.eq('instrumentMode', 'IW')) // filtrar las imagenes tomadas en modo IW (para tierra)
-    .filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV')) // filtrar las que envian y reciban ondas en vertical
-    .select('VV'); // nos quedamos solo con la banda VV
-  print('Nº imágenes S1 ' + ini + ' a ' + fin + ':', col.size()); // imprimir cuantas imagenes cumplen
-  return col.median(); // (NUEVO) mediana sin clip: se recorta solo al mostrar y al exportar
+// =====================================================================
+// 3. SENTINEL-1: nº de imágenes por órbita
+//    (el análisis por órbita, PRE/POST y cambio en dB está en el 03)
+// =====================================================================
+function contarS1(ini, fin, sentido, orbita) {
+  var n = ee.ImageCollection('COPERNICUS/S1_GRD')
+    .filterBounds(caja).filterDate(ini, fin)
+    .filter(ee.Filter.eq('instrumentMode', 'IW'))                            // modo IW (para tierra)
+    .filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV')) // con banda VV
+    .filter(ee.Filter.eq('orbitProperties_pass', sentido))                   // ascendente / descendente
+    .filter(ee.Filter.eq('relativeOrbitNumber_start', orbita))               // nº de órbita relativa
+    .size();
+  print('Nº imágenes S1 ' + sentido + ' ' + orbita + ' ' + ini + ' a ' + fin + ':', n);
 }
 
-var s1Pre  = compuestoS1(PRE_INI, PRE_FIN); // una imagen para PRE
-var s1Post = compuestoS1(POST_S1_INI, POST_S1_FIN); // una imagen para POST
+contarS1(PRE_S1_INI,  PRE_S1_FIN,  'ASCENDING',  85);
+contarS1(POST_S1_INI, POST_S1_FIN, 'ASCENDING',  85);
+contarS1(PRE_S1_INI,  PRE_S1_FIN,  'DESCENDING', 19);
+contarS1(POST_S1_INI, POST_S1_FIN, 'DESCENDING', 19);
 
-// ---------- 4. Sentinel-2 ----------
-var s2 = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED'); // cargar colección de imagen de Sentinel-2 SR
-var csPlus = ee.ImageCollection('GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED'); // cargar Cloud Score+ (nota de claridad) para cada píxel de cada imagen
-var UMBRAL_CS = 0.60;  // nota minima 0.6/1 para cada píxel para tener menos nubes
+// =====================================================================
+// 4. SENTINEL-2: compuestos sin nubes (Cloud Score+)
+// =====================================================================
+var s2        = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED');              // Sentinel-2 SR
+var csPlus    = ee.ImageCollection('GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED'); // nota de claridad por píxel
+var UMBRAL_CS = 0.60;                                                           // nota mínima (0–1) para aceptar un píxel
 
-// Función que devuelva una sola imagen dada fecha inicio y fecha fin
-function compuestoS2(ini, fin) {
-  var cs = csPlus.filterBounds(caja).filterDate(ini, fin); // (NUEVO) Cloud Score+ solo de la zona (caja) y fechas
-  var col = s2.filterBounds(caja).filterDate(ini, fin) // (NUEVO) filtrar por zona (caja) y fecha
-    .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 60)) // descartar escenas casi todo nubes (monzón)
-    .select(['B2', 'B3', 'B4', 'B8', 'B11', 'B12']) // solo las bandas que usamos (menos memoria)
-    .linkCollection(cs, ['cs_cdf']) // añadir banda 'cs_cdf' de cs a cada imagen de S2
-    .map(function (img) { // aplica esta función a cada imagen
-      return img.updateMask(img.select('cs_cdf').gte(UMBRAL_CS)).select(['B2', 'B3', 'B4', 'B8', 'B11', 'B12']); // máscara de nubes y quitar cs_cdf
+// Colección S2 sin nubes entre dos fechas
+// (la usan el compuesto y el conteo de observaciones válidas)
+function coleccionS2(ini, fin, bandas) {
+  var cs = csPlus.filterBounds(caja).filterDate(ini, fin);         // Cloud Score+ de la zona y fechas
+  return s2.filterBounds(caja).filterDate(ini, fin)                // S2 de la zona y fechas
+    .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 60))           // descartar escenas casi todo nubes
+    .select(bandas)                                                // solo las bandas necesarias (menos memoria)
+    .linkCollection(cs, ['cs_cdf'])                                // añadir la banda 'cs_cdf' a cada imagen
+    .map(function (img) {
+      // enmascarar nubes y quitar la banda cs_cdf
+      return img.updateMask(img.select('cs_cdf').gte(UMBRAL_CS)).select(bandas);
     });
-  print('Nº imágenes S2 ' + ini + ' a ' + fin + ':', col.size());
-  return col.median(); // (NUEVO) mediana sin clip
 }
 
-var s2Pre  = compuestoS2(PRE_INI, PRE_FIN); // una imagen para PRE
-var s2Post = compuestoS2(POST_S2_INI, POST_S2_FIN); // una imagen para POST
+// Compuesto (mediana) entre dos fechas
+function compuestoS2(ini, fin) {
+  var col = coleccionS2(ini, fin, ['B2', 'B3', 'B4', 'B8', 'B11', 'B12']);
+  print('Nº imágenes S2 ' + ini + ' a ' + fin + ':', col.size());
+  return col.median();
+}
 
-// ---------- 5. Visualización ----------
-var visRGB  = {bands: ['B4', 'B3', 'B2'], min: 0, max: 2500, gamma: 1.2}; // color real
-var visSWIR = {bands: ['B12', 'B8', 'B4'], min: 0, max: 4000}; // falso color: suelo desnudo/depósitos en marrón-rosa, vegetación en verde
+var s2Pre  = compuestoS2(PRE_S2_INI,  PRE_S2_FIN);   // una imagen PRE
+var s2Post = compuestoS2(POST_S2_INI, POST_S2_FIN);  // una imagen POST
 
-Map.setOptions('SATELLITE'); // poner mapa satélite
-Map.centerObject(aoi, 11);   // zoom 11 centrando en aoi
+// =====================================================================
+// 5. VISUALIZACIÓN
+// =====================================================================
+// Color real
+var visRGB  = {bands: ['B4', 'B3', 'B2'], min: 0, max: 2500, gamma: 1.2};
+// Falso color: depósitos / suelo desnudo en marrón-rosa, vegetación en verde
+var visSWIR = {bands: ['B12', 'B8', 'B4'], min: 0, max: 4000};
 
-// --- Sentinel-2 --- (NUEVO) el clip se hace aquí, solo para mostrar
+Map.setOptions('SATELLITE');
+Map.centerObject(aoi, 11);
+
+// --- Compuestos S2 ---
 Map.addLayer(s2Pre.clip(aoi),  visRGB,  'S2 PRE');
 Map.addLayer(s2Post.clip(aoi), visRGB,  'S2 POST');
-Map.addLayer(s2Pre.clip(aoi),  visSWIR, 'S2 PRE falso color', false);
+Map.addLayer(s2Pre.clip(aoi),  visSWIR, 'S2 PRE falso color',  false);
 Map.addLayer(s2Post.clip(aoi), visSWIR, 'S2 POST falso color', false);
 
-// Nº de fechas sin nubes que entran en cada píxel del POST (rojo = pocas, verde = muchas)
-var nValidas = s2.filterBounds(caja).filterDate(POST_S2_INI, POST_S2_FIN).filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 60)) // (NUEVO) caja
-  .select('B4') // (NUEVO) solo una banda antes de unir Cloud Score+ (menos memoria)
-  .linkCollection(csPlus.filterBounds(caja).filterDate(POST_S2_INI, POST_S2_FIN), ['cs_cdf'])
-  .map(function (img) { return img.updateMask(img.select('cs_cdf').gte(UMBRAL_CS)); })
-  .select('B4').count();
-Map.addLayer(nValidas.clip(aoi), {min: 0, max: 10, palette: ['red', 'yellow', 'green']}, 'S2 POST nº obs. válidas', false);
-
-// --- Sentinel-1 ---
-// Filtro de mediana de 50 m para quitar el moteado (speckle) del radar
-var s1PreSuave  = s1Pre.focalMedian(50, 'circle', 'meters');
-var s1PostSuave = s1Post.focalMedian(50, 'circle', 'meters');
-Map.addLayer(s1PreSuave.clip(aoi),  {min: -20, max: 0}, 'S1 PRE', false);
-Map.addLayer(s1PostSuave.clip(aoi), {min: -20, max: 0}, 'S1 POST', false);
-
-// Diferencia POST - PRE en dB: rojo = más oscuro tras el evento (agua/lodo), azul = más brillante (rocas)
-var dS1 = s1PostSuave.subtract(s1PreSuave);
-Map.addLayer(dS1.clip(aoi), {min: -5, max: 5, palette: ['red', 'white', 'blue']}, 'S1 dif POST-PRE', false);
+// --- Calidad de cada compuesto ---
+// Nº de fechas sin nubes en cada píxel (rojo = pocas, verde = muchas); con una banda basta
+var visN  = {min: 0, max: 10, palette: ['red', 'yellow', 'green']};
+var nPre  = coleccionS2(PRE_S2_INI,  PRE_S2_FIN,  ['B4']).count();
+var nPost = coleccionS2(POST_S2_INI, POST_S2_FIN, ['B4']).count();
+Map.addLayer(nPre.clip(aoi),  visN, 'S2 PRE nº obs. válidas',  false);
+Map.addLayer(nPost.clip(aoi), visN, 'S2 POST nº obs. válidas', false);
 
 // --- Zona de estudio ---
 Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}),
   {}, 'Zona de estudio');
-print('Área zona de estudio (km²):', aoi.area(10).divide(1e6)); // área en km²
+print('Área zona de estudio (km²):', aoi.area(10).divide(1e6));
 
-// ---------- Exportar AOI como asset ----------
+// =====================================================================
+// 6. EXPORTAR AOI COMO ASSET 
+// =====================================================================
 Export.table.toAsset({
   collection: ee.FeatureCollection([ee.Feature(aoi, {nombre: 'AOI'})]),
   description: 'aoi',
   assetId: 'projects/apait-592700/assets/aoi'
 });
 
-// ---------- Exportar composites S2 como assets ----------
+// =====================================================================
+// 7. EXPORTAR COMPUESTOS S2 COMO ASSETS  (los usa el 02)
+// =====================================================================
 Export.image.toAsset({
-  image: s2Pre.clip(aoi), description: 's2_pre', // (NUEVO) clip solo en el export: fuera de la AOI queda vacío
+  image: s2Pre.clip(aoi), description: 's2_pre',
   assetId: 'projects/apait-592700/assets/s2_pre',
   region: aoi, scale: 10, crs: 'EPSG:32645', maxPixels: 1e10
 });
 Export.image.toAsset({
-  image: s2Post.clip(aoi), description: 's2_post', // (NUEVO)
+  image: s2Post.clip(aoi), description: 's2_post',
   assetId: 'projects/apait-592700/assets/s2_post',
   region: aoi, scale: 10, crs: 'EPSG:32645', maxPixels: 1e10
 });
