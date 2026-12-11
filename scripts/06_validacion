@@ -211,7 +211,7 @@ var geometry = /* color: #d63000 */ee.Geometry.MultiPoint(
 var aoi        = ee.FeatureCollection('projects/apait-592700/assets/aoi').geometry();
 var ESCALA     = 10;
 var CAMPO      = 'clase';  // propiedad con la clase real de cada punto
-var USAR_ASSET = false;    // false = puntos de los imports (y se crea la tarea de exportarlos)
+var USAR_ASSET = true;     // false = puntos de los imports (y se crea la tarea de exportarlos)
                            // true  = puntos del asset puntos_validacion (ya exportado)
 
 Map.setOptions('SATELLITE');
