@@ -77,19 +77,3 @@ leyenda.add(fila('#ff00ff', 'Solo óptico (Sentinel-2)'));
 leyenda.add(fila('#00ffff', 'Solo radar (Sentinel-1)'));
 leyenda.add(fila('#ffff00', 'Óptico + radar'));
 Map.add(leyenda);
-
-// =====================================================================
-// 5. EXPORTAR LAS CIFRAS COMO TABLA
-// =====================================================================
-Export.table.toDrive({
-  collection: ee.FeatureCollection([ee.Feature(null, {
-    ha_afectado_final:  haFinal,
-    km2_afectado_final: haFinal.divide(100),
-    pct_de_la_zona:     haFinal.divide(haAOI).multiply(100),
-    ha_solo_optico:     haOptico,
-    ha_solo_radar:      haRadar,
-    ha_ambos:           haAmbos
-  })]),
-  description: 'superficie_afectada',
-  fileFormat: 'CSV'
-});
