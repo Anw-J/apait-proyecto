@@ -1,3 +1,10 @@
+/**** Start of imports. If edited, may not auto-convert in the playground. ****/
+var geometry = /* color: #d63000 */ee.Geometry.MultiPoint(
+        [[85.33698361213284, 28.161900059593506],
+         [85.34282504685649, 28.17364643514186],
+         [85.32771884568461, 28.154426680616385]]),
+    geometry2 = /* color: #98ff00 */ee.Geometry.MultiPoint();
+/***** End of imports. If edited, may not auto-convert in the playground. *****/
 // 06_validacion: matriz de confusión de cambio_final con puntos fotointerpretados
 
 //----------- 0. Zona y parámetros ------------
