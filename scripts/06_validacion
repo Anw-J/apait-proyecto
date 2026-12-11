@@ -304,23 +304,7 @@ print('Afectados reales por clase del mapa (0 = no detectado, 1 = solo óptico, 
   afectadosReal.aggregate_histogram('sensor'));
 
 // =====================================================================
-// 7. EXPORTAR CIFRAS  (para el README y las diapositivas)
-// =====================================================================
-// TN = no afectado bien, FP = falsa alarma, FN = afectado no detectado, TP = afectado bien
-var m = matriz.array();
-Export.table.toDrive({
-  collection: ee.FeatureCollection([ee.Feature(null, {
-    TN: m.get([0, 0]), FP: m.get([0, 1]),
-    FN: m.get([1, 0]), TP: m.get([1, 1]),
-    exactitud_global: matriz.accuracy(),
-    kappa: matriz.kappa()
-  })]),
-  description: 'matriz_confusion',
-  fileFormat: 'CSV'
-});
-
-// =====================================================================
-// 8. VISUALIZACIÓN DE ACIERTOS
+// 7. VISUALIZACIÓN DE ACIERTOS
 // =====================================================================
 var ok = muestra.map(function (f) {
   return f.set('acierto', ee.Number(f.get(CAMPO)).eq(ee.Number(f.get('mapa'))));
