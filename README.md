@@ -16,10 +16,9 @@ Cartografía del área afectada por el colapso glaciar del 26 de agosto de 2026 
 
 ## Estructura
 
-| Carpeta    | Contenido                                                                  |
-|------------|----------------------------------------------------------------------------|
-| `scripts/` | Scripts de GEE                                                             |
-| `docs/`    | Tablas CSV exportadas (`superficie_afectada.csv`, `matriz_confusion.csv`) |
+| Carpeta    | Contenido      |
+|------------|----------------|
+| `scripts/` | Scripts de GEE |
 
 ## Scripts → figuras / números
 
@@ -40,8 +39,8 @@ Cada script lee los assets que exporta el anterior. Para reproducir todo desde c
 2. `02_optico_cambio` → tarea `cambio_optico`
 3. `03_radar_s1` → tarea `cambio_radar`
 4. `04_fusion` → tareas `cambio_clases`, `cambio_final`
-5. `05_superficie` → tarea `superficie_afectada` (CSV en Drive)
-6. `06_validacion` → tareas `puntos_validacion`, `matriz_confusion` (CSV en Drive). Después poner `USAR_ASSET = true`: el script deja de leer los puntos dibujados en los imports y usa los del asset `puntos_validacion`, así la validación siempre se hace con los mismos puntos y no se vuelve a crear la tarea de exportarlos.
+5. `05_superficie` → cifras en la consola y mapa final con leyenda (no exporta nada)
+6. `06_validacion` → tarea `puntos_validacion`; métricas en la consola. Después poner `USAR_ASSET = true`: el script deja de leer los puntos dibujados en los imports y usa los del asset `puntos_validacion`, así la validación siempre se hace con los mismos puntos y no se vuelve a crear la tarea de exportarlos.
 
 Los assets ya están exportados y son públicos, así que cualquier script puede ejecutarse directamente sin repetir los anteriores.
 
