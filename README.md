@@ -46,18 +46,18 @@ Los assets ya están exportados y son públicos, así que cualquier script puede
 
 ## Assets
 
-Todos en `projects/apait-592700/assets/`, a 10 m en EPSG:32645.
+| Asset | Contenido | Generado por | Usado en |
+|---|---|---|---|
+| [`projects/apait-592700/assets/aoi`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/aoi) | Zona de estudio (53,8 km²) | 01 | 02, 03, 04, 05, 06 |
+| [`projects/apait-592700/assets/s2_pre`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/s2_pre) | Compuesto Sentinel-2 PRE | 01 | 02, 06 |
+| [`projects/apait-592700/assets/s2_post`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/s2_post) | Compuesto Sentinel-2 POST | 01 | 02, 06 |
+| [`projects/apait-592700/assets/cambio_optico`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/cambio_optico) | Cambio detectado con Sentinel-2 | 02 | 04 |
+| [`projects/apait-592700/assets/cambio_radar`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/cambio_radar) | Cambio detectado con Sentinel-1 (ASC + DESC) | 03 | 04 |
+| [`projects/apait-592700/assets/cambio_clases`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/cambio_clases) | Clases: solo óptico / solo radar / ambos | 04 | 05, 06 |
+| [`projects/apait-592700/assets/cambio_final`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/cambio_final) | Zona afectada final (óptico OR radar) | 04 | 05, 06 |
+| [`projects/apait-592700/assets/puntos_validacion`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/puntos_validacion) | 194 puntos fotointerpretados (97 + 97) | 06 | 06 (con `USAR_ASSET = true`) |
 
-| Asset | Tipo | Lo crea | Lo usan | Contenido |
-|-------|------|---------|---------|-----------|
-| `aoi` | Tabla | 01 | 02–06 | Polígono de la zona de estudio (Timure–Bidur) |
-| `s2_pre` | Imagen | 01 | 02, 06 | Compuesto S2 PRE (15 jul – 25 ago 2026), bandas B2, B3, B4, B8, B11, B12 |
-| `s2_post` | Imagen | 01 | 02, 06 | Compuesto S2 POST (28 sep – 15 oct 2026) |
-| `cambio_optico` | Imagen | 02 | 04 | 1 = cambio óptico |
-| `cambio_radar` | Imagen | 03 | 04 | 1 = cambio radar (unión ASC 85 + DESC 19) |
-| `cambio_clases` | Imagen | 04 | 05, 06 | 0 sin cambio, 1 solo óptico, 2 solo radar, 3 ambos |
-| `cambio_final` | Imagen | 04 | 05, 06 | 1 = área afectada final |
-| `puntos_validacion` | Tabla | 06 | 06 | Puntos fotointerpretados (`clase`: 1 afectado, 0 no afectado) |
+Todos los rásters están a 10 m en EPSG:32645.
 
 ## Fechas y parámetros principales
 
