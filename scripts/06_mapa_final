@@ -1,0 +1,91 @@
+// 06_validacion: matriz de confusión de cambio_final con puntos fotointerpretados
+
+//----------- 0. Zona y parámetros ------------
+var aoi = ee.FeatureCollection('projects/apait-592700/assets/aoi').geometry();
+var ESCALA = 10;
+var CAMPO = 'clase';
+var USAR_ASSET = false;
+
+Map.setOptions('SATELLITE');
+Map.centerObject(aoi, 13);
+
+//---------- 1. Puntos de validación ----------
+
+function aPuntos(entrada, clase) {
+  if (entrada instanceof ee.Geometry) {
+    var coords = ee.List(entrada.coordinates()).flatten();
+    return ee.FeatureCollection(
+      ee.List.sequence(0, coords.size().divide(2).subtract(1)).map(function (i) {
+        i = ee.Number(i);
+        var x = coords.get(i.multiply(2));
+        var y = coords.get(i.multiply(2).add(1));
+        return ee.Feature(ee.Geometry.Point([x, y])).set(CAMPO, clase);
+      })
+    );
+  }
+  return ee.FeatureCollection(entrada).map(function (f) { return f.set(CAMPO, clase); });
+}
+
+var puntos;
+if (USAR_ASSET) {
+  puntos = ee.FeatureCollection('projects/apait-592700/assets/puntos_validacion')
+    .filterBounds(aoi);
+} else {
+  puntos = aPuntos(geometry, 1).merge(aPuntos(geometry2, 0)).filterBounds(aoi);
+  Export.table.toAsset({
+    collection: puntos,
+    description: 'puntos_validacion',
+    assetId: 'projects/apait-592700/assets/puntos_validacion'
+  });
+}
+
+//---------- 2. Mapa y clases por sensor ----------
+var mapa = ee.Image('projects/apait-592700/assets/cambio_final').unmask(0).gt(0).rename('mapa');
+
+var sensor = ee.Image('projects/apait-592700/assets/cambio_clases').unmask(0).multiply(mapa).rename('sensor');
+
+print('Puntos cargados', puntos.size());
+print('Puntos por clase (real)', puntos.aggregate_histogram(CAMPO));
+
+//---------- 3. Valor del mapa en cada punto ----------
+var muestra = mapa.addBands(sensor).sampleRegions({
+  collection: puntos, properties: [CAMPO], scale: ESCALA,
+  tileScale: 4, geometries: true
+});
+
+print('Nº puntos muestreados', muestra.size());
+
+//---------- 4. Matriz de confusión ----------
+var matriz = muestra.errorMatrix(CAMPO, 'mapa', [0, 1]);
+
+print('Matriz de confusión [filas = real, columnas = mapa; orden 0, 1]', matriz);
+print('Exactitud global', matriz.accuracy());
+print('Kappa', matriz.kappa());
+print('Exactitud del productor [no afectado, afectado] (1 − omisión)', matriz.producersAccuracy());
+print('Exactitud del usuario [no afectado, afectado] (1 − comisión)', matriz.consumersAccuracy());
+
+//---------- 5. Aciertos por sensor ----------
+var afectadosReal = muestra.filter(ee.Filter.eq(CAMPO, 1));
+print('Afectados reales por clase del mapa (0 = no detectado, 1 = solo óptico, 2 = solo radar, 3 = ambos)', afectadosReal.aggregate_histogram('sensor'));
+
+//---------- 6. Exportar cifras para README y diapositivas ----------
+var m = matriz.array();
+Export.table.toDrive({
+  collection: ee.FeatureCollection([ee.Feature(null, {
+    TN: m.get([0, 0]), FP: m.get([0, 1]),
+    FN: m.get([1, 0]), TP: m.get([1, 1]),
+    exactitud_global: matriz.accuracy(),
+    kappa: matriz.kappa()
+  })]),
+  description: 'matriz_confusion',
+  fileFormat: 'CSV'
+});
+
+//---------- 7. Visualización ----------
+var ok = muestra.map(function (f) {
+  return f.set('acierto', ee.Number(f.get(CAMPO)).eq(ee.Number(f.get('mapa'))));
+});
+Map.addLayer(mapa.selfMask(), {palette: ['ff0000']}, 'Área afectada final', false);
+Map.addLayer(ok.filter(ee.Filter.eq('acierto', 1)), {color: '00ff00'}, 'Puntos acertados', false);
+Map.addLayer(ok.filter(ee.Filter.eq('acierto', 0)), {color: 'ff00ff'}, 'Puntos fallados', false);
+Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}), {}, 'Zona de estudio', false);
