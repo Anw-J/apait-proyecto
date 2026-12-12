@@ -1,7 +1,7 @@
 /**
  * 05_superficie
- * Superficie afectada final (a partir de cambio_final y cambio_clases del 04)
- * y mapa final con leyenda.
+ * Superficie afectada final (a partir de cambio_final y cambio_clases del 04),
+ * desglose por sensor y por distrito, y mapa final con leyenda.
  */
 
 // =====================================================================
@@ -40,7 +40,7 @@ var haAmbos  = ha(clases.eq(3));
 var haAOI    = ee.Number(aoi.area(10)).divide(1e4);
 
 // =====================================================================
-// 3. RESULTADOS
+// 3. RESULTADOS: CIFRA PRINCIPAL Y DESGLOSE POR SENSOR
 // =====================================================================
 print('SUPERFICIE AFECTADA', ee.Dictionary({
   ha_afectado_final:  haFinal.format('%.1f'),
@@ -56,16 +56,61 @@ print('SUPERFICIE AFECTADA', ee.Dictionary({
 print('Comprobación: suma de clases (ha) =', haOptico.add(haRadar).add(haAmbos).format('%.1f'));
 
 // =====================================================================
-// 4. MAPA FINAL CON LEYENDA
+// 4. DESGLOSE POR DISTRITO  (geoBoundaries ADM2 de Nepal = distritos)
+// =====================================================================
+// GAUL nivel 2 en Nepal son las antiguas zonas (sale solo "Bagmati"): se usan los distritos de geoBoundaries
+var distritos = ee.FeatureCollection('WM/geoLab/geoBoundaries/600/ADM2')
+  .filter(ee.Filter.eq('shapeGroup', 'NPL'))
+  .filterBounds(aoi.buffer(3000));
+var nombres = distritos.aggregate_array('shapeName');
+var nDist   = distritos.size();
+print('Distritos considerados:', nombres);
+
+// Los límites están simplificados y dejan huecos en el cauce:
+// cada píxel se asigna al distrito más cercano (dentro de un distrito, distancia = 0)
+var listaD = distritos.toList(nDist);
+var porCercania = ee.ImageCollection(ee.List.sequence(0, nDist.subtract(1)).map(function (i) {
+    var fc     = ee.FeatureCollection([ee.Feature(listaD.get(i))]);
+  var dentro = ee.Image(0).paint(fc, 1);                                   // 1 = dentro del distrito
+  var d      = fc.distance(5000).unmask(1e6).multiply(dentro.not());       // dentro = 0, fuera = distancia
+  return d.multiply(-1).rename('cercania')                        // más cerca = valor más alto
+    .addBands(ee.Image.constant(i).toInt().rename('idx'));
+})).qualityMosaic('cercania').select('idx');
+
+// ha afectadas agrupadas por distrito asignado
+var grupos = ee.Image.pixelArea().divide(1e4).rename('ha').addBands(porCercania)
+  .updateMask(final).reduceRegion({
+    reducer: ee.Reducer.sum().group({groupField: 1, groupName: 'idx'}),
+    geometry: aoi, scale: ESCALA, crs: 'EPSG:32645', maxPixels: 1e10, tileScale: 16
+  });
+var haDistrito = ee.FeatureCollection(ee.List(grupos.get('groups')).map(function (g) {
+  g = ee.Dictionary(g);
+  return ee.Feature(null, {
+    distrito: nombres.get(ee.Number(g.get('idx')).int()),
+    ha:       ee.Number(g.get('sum')).format('%.1f'),
+    pct:      ee.Number(g.get('sum')).divide(haFinal).multiply(100).format('%.1f')
+  });
+}));
+print('Superficie afectada por distrito (ha y % del total):', haDistrito);
+
+// Transparencia: cuánto caía fuera de los polígonos y se ha asignado por cercanía
+var dentro = ee.Image(0).paint(distritos, 1);
+print('Afectado en huecos entre polígonos, asignado por cercanía (ha):',
+      ha(final.updateMask(dentro.not())).format('%.1f'));
+
+// =====================================================================
+// 5. MAPA FINAL CON LEYENDA
 // =====================================================================
 Map.addLayer(clases.selfMask(), {min: 1, max: 3, palette: ['ff00ff', '00ffff', 'ffff00']}, 'Clases por sensor');
 Map.addLayer(final, {palette: ['ff0000']}, 'Área afectada final', false);
+Map.addLayer(ee.Image().paint(distritos, 0, 2), {palette: ['ffffff']}, 'Límites de distrito', false);
 Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}),
   {}, 'Zona de estudio');
 
-// Leyenda: un cuadrado de color + texto por clase
+// Leyenda: título, datos del mapa y un cuadrado de color + texto por clase
 var leyenda = ui.Panel({style: {position: 'bottom-left', padding: '8px'}});
 leyenda.add(ui.Label('Área afectada, evento 26 ago 2026', {fontWeight: 'bold'}));
+leyenda.add(ui.Label('Sentinel-1 y Sentinel-2 · 10 m · UTM 45N', {fontSize: '11px', color: 'gray', margin: '0 0 6px 0'}));
 
 function fila(color, texto) {
   return ui.Panel([
