@@ -2,18 +2,6 @@
 
 Cartografía del área afectada por el colapso glaciar del 26 de agosto de 2026 en la ladera norte del Langtang Lirung (flujo por el Lhende Khola, Bhote Koshi y Trishuli, de Timure a Bidur), combinando cambio óptico (Sentinel-2) y radar (Sentinel-1) en Google Earth Engine.
 
-## Repositorios
-
-- **GEE:** `users/anwei/apait-trishuli`, editado desde el Code Editor.
-- **GitHub (entrega):** espejo de GEE. Se actualiza con:
-
-  ```
-  git pull origin master
-  git push github master:main
-  ```
-
-  > En GEE la rama se llama `master` y en GitHub `main`: `master:main` sube el `master` local a la rama `main` de GitHub.
-
 ## Estructura
 
 | Carpeta    | Contenido      |
@@ -25,10 +13,10 @@ Cartografía del área afectada por el colapso glaciar del 26 de agosto de 2026 
 | Script | Qué genera |
 |--------|------------|
 | `scripts/01_aoi_datos` | Zona de estudio (polígono y área en km²); nº de imágenes S1 por órbita y S2 por periodo; compuestos S2 PRE/POST sin nubes (Cloud Score+) y capas de nº de observaciones válidas |
-| `scripts/02_optico_cambio` | dNDVI, dBrillo, umbrales de Otsu y área de cambio óptico |
+| `scripts/02_optico_cambio` | dNDVI, dBrillo, histogramas, umbrales de Otsu y área de cambio óptico |
 | `scripts/03_radar_s1` | Cambio VV POST − PRE por órbita (ASC 85, DESC 19), histogramas, umbral de Otsu vs 3 dB, ha por órbita y de la unión |
 | `scripts/04_fusion` | Unión óptico OR radar, limpieza ≥ 10 píxeles y clases por sensor |
-| `scripts/05_superficie` | Superficie afectada final (ha, km², % de la zona), ha por clase y mapa final con leyenda |
+| `scripts/05_superficie` | Superficie afectada final (ha, km², % de la zona), ha por clase de sensor y por distrito, y mapa final con leyenda |
 | `scripts/06_validacion` | Matriz de confusión con puntos fotointerpretados sobre S2, exactitud global, kappa, exactitud de productor y usuario, aciertos por sensor y mapa de aciertos/fallos |
 
 ## Orden de ejecución
@@ -48,14 +36,14 @@ Los assets ya están exportados y son públicos, así que cualquier script puede
 
 | Asset | Contenido | Generado por | Usado en |
 |---|---|---|---|
-| [`projects/apait-592700/assets/aoi`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/aoi) | Zona de estudio (53,8 km²) | 01 | 02, 03, 04, 05, 06 |
+| [`projects/apait-592700/assets/aoi`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/aoi) | Zona de estudio (61,3 km²) | 01 | 02, 03, 04, 05, 06 |
 | [`projects/apait-592700/assets/s2_pre`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/s2_pre) | Compuesto Sentinel-2 PRE | 01 | 02, 06 |
 | [`projects/apait-592700/assets/s2_post`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/s2_post) | Compuesto Sentinel-2 POST | 01 | 02, 06 |
 | [`projects/apait-592700/assets/cambio_optico`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/cambio_optico) | Cambio detectado con Sentinel-2 | 02 | 04 |
 | [`projects/apait-592700/assets/cambio_radar`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/cambio_radar) | Cambio detectado con Sentinel-1 (ASC + DESC) | 03 | 04 |
 | [`projects/apait-592700/assets/cambio_clases`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/cambio_clases) | Clases: solo óptico / solo radar / ambos | 04 | 05, 06 |
 | [`projects/apait-592700/assets/cambio_final`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/cambio_final) | Zona afectada final (óptico OR radar) | 04 | 05, 06 |
-| [`projects/apait-592700/assets/puntos_validacion`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/puntos_validacion) | 194 puntos fotointerpretados (97 + 97) | 06 | 06 (con `USAR_ASSET = true`) |
+| [`projects/apait-592700/assets/puntos_validacion`](https://code.earthengine.google.com/?asset=projects/apait-592700/assets/puntos_validacion) | 210 puntos fotointerpretados (105 + 105) | 06 | 06 (con `USAR_ASSET = true`) |
 
 Todos los rásters están a 10 m en EPSG:32645.
 
@@ -73,3 +61,4 @@ Todos los rásters están a 10 m en EPSG:32645.
 | Filtro speckle | Mediana focal, 50 m de radio | 03 |
 | Umbrales | Otsu (02, 03); 3 dB de bibliografía para comparar (03) | 02, 03 |
 | Mancha mínima | 10 píxeles conectados (0,1 ha) | 02, 03, 04 |
+| Distritos | geoBoundaries ADM2 (GAUL nivel 2 en Nepal solo llega a zona); píxeles en huecos entre polígonos asignados al distrito más cercano | 05 |
