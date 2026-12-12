@@ -1,7 +1,7 @@
 /**
  * 05_superficie
  * Superficie afectada final (a partir de cambio_final y cambio_clases del 04),
- * desglose por sensor y por distrito, y mapa final con leyenda.
+ * desglose por sensor, por distrito y por cobertura del suelo, y mapa final con leyenda.
  */
 
 // =====================================================================
@@ -22,9 +22,11 @@ var clases = ee.Image('projects/apait-592700/assets/cambio_clases');            
 // =====================================================================
 // 2. SUPERFICIE DE UNA MÁSCARA (ha)
 // =====================================================================
+var HA = ee.Image.pixelArea().divide(1e4).rename('ha');  // hectáreas de cada píxel
+
 function ha(mascara) {
   return ee.Number(
-    mascara.selfMask().multiply(ee.Image.pixelArea()).divide(1e4).rename('ha')
+    mascara.selfMask().multiply(HA).rename('ha')
       .reduceRegion({
         reducer: ee.Reducer.sum(), geometry: aoi, scale: ESCALA,
         crs: 'EPSG:32645', maxPixels: 1e10,
@@ -70,20 +72,19 @@ print('Distritos considerados:', nombres);
 // cada píxel se asigna al distrito más cercano (dentro de un distrito, distancia = 0)
 var listaD = distritos.toList(nDist);
 var porCercania = ee.ImageCollection(ee.List.sequence(0, nDist.subtract(1)).map(function (i) {
-    var fc     = ee.FeatureCollection([ee.Feature(listaD.get(i))]);
+  var fc     = ee.FeatureCollection([ee.Feature(listaD.get(i))]);
   var dentro = ee.Image(0).paint(fc, 1);                                   // 1 = dentro del distrito
   var d      = fc.distance(5000).unmask(1e6).multiply(dentro.not());       // dentro = 0, fuera = distancia
-  return d.multiply(-1).rename('cercania')                        // más cerca = valor más alto
+  return d.multiply(-1).rename('cercania')                                 // más cerca = valor más alto
     .addBands(ee.Image.constant(i).toInt().rename('idx'));
 })).qualityMosaic('cercania').select('idx');
 
 // ha afectadas agrupadas por distrito asignado
-var grupos = ee.Image.pixelArea().divide(1e4).rename('ha').addBands(porCercania)
-  .updateMask(final).reduceRegion({
-    reducer: ee.Reducer.sum().group({groupField: 1, groupName: 'idx'}),
-    geometry: aoi, scale: ESCALA, crs: 'EPSG:32645', maxPixels: 1e10, tileScale: 16
-  });
-var haDistrito = ee.FeatureCollection(ee.List(grupos.get('groups')).map(function (g) {
+var gruposD = HA.addBands(porCercania).updateMask(final).reduceRegion({
+  reducer: ee.Reducer.sum().group({groupField: 1, groupName: 'idx'}),
+  geometry: aoi, scale: ESCALA, crs: 'EPSG:32645', maxPixels: 1e10, tileScale: 16
+});
+var haDistrito = ee.FeatureCollection(ee.List(gruposD.get('groups')).map(function (g) {
   g = ee.Dictionary(g);
   return ee.Feature(null, {
     distrito: nombres.get(ee.Number(g.get('idx')).int()),
@@ -94,12 +95,43 @@ var haDistrito = ee.FeatureCollection(ee.List(grupos.get('groups')).map(function
 print('Superficie afectada por distrito (ha y % del total):', haDistrito);
 
 // Transparencia: cuánto caía fuera de los polígonos y se ha asignado por cercanía
-var dentro = ee.Image(0).paint(distritos, 1);
+var dentroAlguno = ee.Image(0).paint(distritos, 1);
 print('Afectado en huecos entre polígonos, asignado por cercanía (ha):',
-      ha(final.updateMask(dentro.not())).format('%.1f'));
+      ha(final.updateMask(dentroAlguno.not())).format('%.1f'));
 
 // =====================================================================
-// 5. MAPA FINAL CON LEYENDA
+// 5. DESGLOSE POR COBERTURA DEL SUELO  (ESA WorldCover 2021, antes del evento)
+// =====================================================================
+// Qué había antes en lo que ahora está afectado (bosque arrasado, cultivos, urbano...)
+var wc = ee.ImageCollection('ESA/WorldCover/v200').first().select('Map');
+var nombresWC = ee.Dictionary({
+  '10': 'Árboles', '20': 'Matorral', '30': 'Pastizal', '40': 'Cultivos', '50': 'Urbano',
+  '60': 'Suelo desnudo', '70': 'Nieve', '80': 'Agua', '90': 'Humedal', '95': 'Manglar', '100': 'Musgo'
+});
+
+// ha agrupadas por clase de cobertura, solo dentro del área afectada
+var gruposWC = HA.addBands(wc).updateMask(final).reduceRegion({
+  reducer: ee.Reducer.sum().group({groupField: 1, groupName: 'clase'}),
+  geometry: aoi, scale: ESCALA, crs: 'EPSG:32645', maxPixels: 1e10, tileScale: 16
+});
+var haCobertura = ee.FeatureCollection(ee.List(gruposWC.get('groups')).map(function (g) {
+  g = ee.Dictionary(g);
+  return ee.Feature(null, {
+    cobertura: nombresWC.get(ee.Number(g.get('clase')).format('%d')),
+    ha:        ee.Number(g.get('sum')).format('%.1f'),
+    pct:       ee.Number(g.get('sum')).divide(haFinal).multiply(100).format('%.1f'),
+    ha_num:    g.get('sum')
+  });
+})).sort('ha_num', false);
+
+print('Superficie afectada por cobertura del suelo (ha y % del total):', haCobertura.select(['cobertura', 'ha', 'pct']));
+print(ui.Chart.feature.byFeature({features: haCobertura, xProperty: 'cobertura', yProperties: ['ha_num']})
+  .setChartType('BarChart')
+  .setOptions({title: 'Superficie afectada por cobertura del suelo (ha)', legend: {position: 'none'},
+               hAxis: {title: 'ha'}, colors: ['e0913f'], chartArea: {left: 110}}));
+
+// =====================================================================
+// 6. MAPA FINAL CON LEYENDA
 // =====================================================================
 Map.addLayer(clases.selfMask(), {min: 1, max: 3, palette: ['ff00ff', '00ffff', 'ffff00']}, 'Clases por sensor');
 Map.addLayer(final, {palette: ['ff0000']}, 'Área afectada final', false);
