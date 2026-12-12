@@ -2,6 +2,8 @@
 
 Cartografía del área afectada por el colapso glaciar del 26 de agosto de 2026 en la ladera norte del Langtang Lirung (flujo por el Lhende Khola, Bhote Koshi y Trishuli, de Timure a Bidur), combinando cambio óptico (Sentinel-2) y radar (Sentinel-1) en Google Earth Engine.
 
+**Earth Engine App (mapa interactivo):** https://apait-592700.projects.earthengine.app/view/trishuli
+
 ## Estructura
 
 | Carpeta    | Contenido      |
