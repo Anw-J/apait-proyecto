@@ -277,7 +277,7 @@ var POST_S2_FIN = '2026-10-15';
 // =====================================================================
 function contarS1(ini, fin, sentido, orbita) {
   var n = ee.ImageCollection('COPERNICUS/S1_GRD')
-    .filterBounds(caja).filterDate(ini, fin)
+    .filterBounds(aoi).filterDate(ini, fin)
     .filter(ee.Filter.eq('instrumentMode', 'IW'))                            // modo IW (para tierra)
     .filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV')) // con banda VV
     .filter(ee.Filter.eq('orbitProperties_pass', sentido))                   // ascendente / descendente
