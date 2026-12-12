@@ -36,10 +36,20 @@ dNDVI   = dNDVI.updateMask(zona);
 dBrillo = dBrillo.updateMask(zona);
 
 // =====================================================================
-// 4. UMBRAL DE OTSU
+// 4. HISTOGRAMAS Y UMBRAL DE OTSU
 // =====================================================================
-// Busca el corte del histograma que mejor separa "cambio" de "no cambio"
-// (el que maximiza la varianza entre los dos grupos)
+// Otsu busca el corte entre:
+// la población "sin cambio" (cerca de 0) y la población "cambio"
+print(ui.Chart.image.histogram({
+  image: dNDVI, region: aoi, scale: 10, maxBuckets: 200, maxPixels: 1e9
+}).setOptions({title: 'Histograma dNDVI (pico en 0 = sin cambio; pico negativo = vegetación arrasada)',
+               hAxis: {title: 'dNDVI'}, vAxis: {title: 'nº de píxeles'}, legend: {position: 'none'}}));
+print(ui.Chart.image.histogram({
+  image: dBrillo, region: aoi, scale: 10, maxBuckets: 200, maxPixels: 1e9
+}).setOptions({title: 'Histograma dBrillo (cola derecha = superficie más clara)',
+               hAxis: {title: 'dBrillo'}, vAxis: {title: 'nº de píxeles'}, legend: {position: 'none'}}));
+
+// Otsu: el corte del histograma que maximiza la varianza entre los dos grupos
 function otsu(img, banda) {
   // Histograma de la banda dentro de la zona, a 10 m, en 255 barras
   var hist = ee.Dictionary(img.reduceRegion({
