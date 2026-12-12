@@ -16,8 +16,8 @@ Cartografía del área afectada por el colapso glaciar del 26 de agosto de 2026 
 | `scripts/02_optico_cambio` | dNDVI, dBrillo, histogramas, umbrales de Otsu y área de cambio óptico |
 | `scripts/03_radar_s1` | Cambio VV POST − PRE por órbita (ASC 85, DESC 19), histogramas, umbral de Otsu vs 3 dB, ha por órbita y de la unión |
 | `scripts/04_fusion` | Unión óptico OR radar, limpieza ≥ 10 píxeles y clases por sensor |
-| `scripts/05_superficie` | Superficie afectada final (ha, km², % de la zona), ha por clase de sensor y por distrito, y mapa final con leyenda |
-| `scripts/06_validacion` | Matriz de confusión con puntos fotointerpretados sobre S2, exactitud global, kappa, exactitud de productor y usuario, aciertos por sensor y mapa de aciertos/fallos |
+| `scripts/05_superficie` | Superficie afectada final (ha, km², % de la zona), ha por clase de sensor, por distrito y por cobertura del suelo previa (ESA WorldCover 2021, con gráfico), y mapa final con leyenda |
+| `scripts/06_validacion` | Matriz de confusión con puntos fotointerpretados sobre S2, exactitud global, kappa, exactitud de productor y usuario, aciertos por sensor y mapa de aciertos/fallos. Sección 8: clasificación Random Forest comparada con el umbral (matrices sobre los mismos puntos de prueba, importancia de variables, superficie y mapa de acuerdo) |
 
 ## Orden de ejecución
 
@@ -52,13 +52,15 @@ Todos los rásters están a 10 m en EPSG:32645.
 | Parámetro | Valor | Script |
 |-----------|-------|--------|
 | Evento | 26 ago 2026 | — |
-| PRE / POST Sentinel-1 | 1 jun – 25 ago / 1.ª pasada entre 26 ago y 10 sep 2026 | 01, 03 |
+| PRE / POST Sentinel-1 | 1 jun – 25 ago / 1.ª pasada entre 26 ago y 10 sep 2026 | 01, 03, 06 |
 | PRE / POST Sentinel-2 | 15 jul – 25 ago / 28 sep – 15 oct 2026 | 01 |
 | Máscara de nubes | Cloud Score+ `cs_cdf` ≥ 0,6 | 01 |
 | Nieve excluida | NDSI ≥ 0,4 en PRE o POST | 02 |
 | Pendiente máxima radar | 15° (SRTM) | 03 |
 | Agua permanente excluida | JRC occurrence > 80 % | 03 |
-| Filtro speckle | Mediana focal, 50 m de radio | 03 |
+| Filtro speckle | Mediana focal, 50 m de radio | 03, 06 |
 | Umbrales | Otsu (02, 03); 3 dB de bibliografía para comparar (03) | 02, 03 |
 | Mancha mínima | 10 píxeles conectados (0,1 ha) | 02, 03, 04 |
 | Distritos | geoBoundaries ADM2 (GAUL nivel 2 en Nepal solo llega a zona); píxeles en huecos entre polígonos asignados al distrito más cercano | 05 |
+| Cobertura del suelo | ESA WorldCover v200 (2021, última versión disponible en GEE) | 05 |
+| Random Forest | `smileRandomForest(100)`; predictores dNDVI, dBrillo, ΔVV ASC y DESC; 70 % de los puntos para entrenar y 30 % para probar (semilla 7) | 06 |
