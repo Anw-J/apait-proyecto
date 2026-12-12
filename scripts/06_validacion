@@ -330,3 +330,73 @@ Map.addLayer(ok.filter(ee.Filter.eq('acierto', 1)), {color: '00ff00'}, 'Puntos a
 Map.addLayer(ok.filter(ee.Filter.eq('acierto', 0)), {color: 'ff00ff'}, 'Puntos fallados',  false);
 Map.addLayer(ee.FeatureCollection([ee.Feature(aoi)]).style({color: 'yellow', fillColor: '00000000'}),
   {}, 'Zona de estudio', false);
+  
+// 8. RANDOM FOREST FRENTE AL UMBRAL
+// =====================================================================
+// Predictores: los mismos cambios que usan 02 y 03, pero sin umbrales ni máscaras;
+// el Random Forest aprende la frontera a partir de los puntos
+var RF_ARBOLES = 100;
+var RF_SEMILLA = 7;    // semilla del reparto al azar (mismo resultado cada vez)
+
+// 8.1 Óptico (02): dNDVI y dBrillo
+function ndvi(img)   { return img.normalizedDifference(['B8', 'B4']); }
+function brillo(img) { return img.select(['B2', 'B3', 'B4']).reduce(ee.Reducer.mean()); }
+var dNDVI   = ndvi(s2Post).subtract(ndvi(s2Pre)).rename('dNDVI');
+var dBrillo = brillo(s2Post).subtract(brillo(s2Pre)).rename('dBrillo');
+
+// 8.2 Radar (03): ΔVV (dB) de cada órbita, PRE = mediana, POST = primera pasada, focalMedian 50 m
+function dVV(sentido, orbita, nombre) {
+  var s1Orb = ee.ImageCollection('COPERNICUS/S1_GRD')
+    .filterBounds(aoi)
+    .filter(ee.Filter.eq('instrumentMode', 'IW'))
+    .filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV'))
+    .filter(ee.Filter.eq('orbitProperties_pass', sentido))
+    .filter(ee.Filter.eq('relativeOrbitNumber_start', orbita))
+    .select('VV');
+  var primeraPost = ee.Image(s1Orb.filterDate('2026-08-26', '2026-09-10').sort('system:time_start').first());
+  var fechaPost   = ee.Date(primeraPost.get('system:time_start'));
+  var vvPre  = s1Orb.filterDate('2026-06-01', '2026-08-25').median();
+  var vvPost = s1Orb.filterDate(fechaPost, fechaPost.advance(1, 'day')).mosaic();
+  return vvPost.focalMedian(50, 'circle', 'meters')
+    .subtract(vvPre.focalMedian(50, 'circle', 'meters')).rename(nombre);
+}
+
+var predictores = dNDVI.addBands(dBrillo)
+  .addBands(dVV('ASCENDING',  85, 'dVV_asc'))
+  .addBands(dVV('DESCENDING', 19, 'dVV_desc'))
+  .clip(aoi);
+
+// 8.3 Puntos: 70 % para entrenar, 30 % para probar (los dos métodos se prueban con el mismo 30 %)
+var datos = predictores.addBands(mapa).sampleRegions({
+  collection: puntos, properties: [CAMPO], scale: ESCALA, tileScale: 4
+}).randomColumn('azar', RF_SEMILLA);
+var entrenamiento = datos.filter(ee.Filter.lt('azar', 0.7));
+var prueba        = datos.filter(ee.Filter.gte('azar', 0.7));
+print('8. Puntos de entrenamiento / prueba', entrenamiento.size(), prueba.size());
+
+// 8.4 Entrenar y clasificar
+var rf = ee.Classifier.smileRandomForest(RF_ARBOLES).train({
+  features: entrenamiento, classProperty: CAMPO, inputProperties: predictores.bandNames()
+});
+var mapaRF = predictores.classify(rf).rename('rf');
+
+// 8.5 Comparación con los mismos puntos de prueba
+var pruebaRF = prueba.classify(rf, 'rf');
+var matrizRF     = pruebaRF.errorMatrix(CAMPO, 'rf',   [0, 1]);
+var matrizUmbral = pruebaRF.errorMatrix(CAMPO, 'mapa', [0, 1]);
+print('8. Matriz RF (puntos de prueba)',     matrizRF);
+print('8. Matriz umbral (puntos de prueba)', matrizUmbral);
+print('8. Exactitud global  RF / umbral', matrizRF.accuracy(), matrizUmbral.accuracy());
+print('8. Kappa             RF / umbral', matrizRF.kappa(),    matrizUmbral.kappa());
+print('8. Importancia de las variables', ee.Dictionary(rf.explain()).get('importance'));
+
+// 8.6 Superficie afectada según RF (km²), para comparar con los 18,13 km² del umbral
+print('8. Superficie RF (km²)', mapaRF.eq(1).multiply(ee.Image.pixelArea()).divide(1e6).reduceRegion({
+  reducer: ee.Reducer.sum(), geometry: aoi, scale: ESCALA, maxPixels: 1e10, tileScale: 4
+}).get('rf'));
+
+// 8.7 Mapa de acuerdo: 1 = solo umbral, 2 = solo RF, 3 = ambos
+Map.addLayer(mapaRF.selfMask(), {palette: ['ff00ff']}, '8a. Clasificación Random Forest', false);
+Map.addLayer(mapa.add(mapaRF.multiply(2)).selfMask(),
+  {min: 1, max: 3, palette: ['ffa500', '00ffff', 'ffffff']},
+  '8b. Umbral frente a RF (naranja: solo umbral · cian: solo RF · blanco: ambos)', false);
